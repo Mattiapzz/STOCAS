@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -37,6 +38,11 @@
 /// `MultivariatePolynomial<R>` compilation (`poly_core`) is likewise
 /// deferred to a later `eval_core` task - this task covers `Atom` only, not
 /// `eval_core`'s full module-map scope.
+///
+/// `StoreSlot`/`LoadSlot` (M8-T2): used only by `compile_with_cse()` (see
+/// `eval_core/cse.hh`), never by plain `compile()` - a CSE-aware "local
+/// variable" slot array, separate from the value stack and from `LoadVar`'s
+/// input slots.
 namespace eval_core {
 
 /// @brief A bytecode operation, executed over a value stack.
@@ -46,15 +52,17 @@ enum class OpCode : std::uint8_t {
   Add,       ///< Pops two values, pushes their sum.
   Mul,       ///< Pops two values, pushes their product.
   Pow,       ///< Pops exponent then base, pushes `base ^ exponent`.
-  Call1      ///< Pops one value, pushes `Instruction::unary_fn(value)`.
+  Call1,     ///< Pops one value, pushes `Instruction::unary_fn(value)`.
+  StoreSlot, ///< Peeks the top of stack (does not pop) into `slots[Instruction::slot]`.
+  LoadSlot   ///< Pushes `slots[Instruction::slot]`.
 };
 
 /// @brief A single bytecode instruction. Only the field(s) relevant to
 /// `op` are meaningful; the rest are default-initialized and unused.
 struct Instruction {
-  OpCode op;                              ///< Which operation to execute.
-  double constant = 0.0;                  ///< `PushConst`'s value.
-  std::size_t slot = 0;                   ///< `LoadVar`'s index into `evaluate()`'s inputs.
+  OpCode op;             ///< Which operation to execute.
+  double constant = 0.0; ///< `PushConst`'s value.
+  std::size_t slot = 0;  ///< `LoadVar`'s input index, or `StoreSlot`/`LoadSlot`'s CSE slot index.
   std::function<double(double)> unary_fn; ///< `Call1`'s function.
 };
 
@@ -75,11 +83,18 @@ public:
     return variables_;
   }
 
+  /// @return The number of `StoreSlot`/`LoadSlot` slots `evaluate()` must
+  ///         allocate (0 for a plain `compile()` program, which never uses
+  ///         them).
+  [[nodiscard]] std::size_t num_slots() const noexcept { return num_slots_; }
+
 private:
   friend Program compile(atom_core::AtomView, std::vector<symbol_table::Symbol>);
+  friend Program compile_with_cse(atom_core::AtomView, std::vector<symbol_table::Symbol>);
 
   std::vector<Instruction> instructions_;
   std::vector<symbol_table::Symbol> variables_;
+  std::size_t num_slots_ = 0;
 };
 
 /// @brief Registers (or overwrites) the numeric builtin for unary `Fun`
@@ -89,6 +104,16 @@ private:
 /// @param head The function symbol calls are matched against.
 /// @param fn The builtin's numeric implementation.
 void register_builtin_function(symbol_table::Symbol head, std::function<double(double)> fn);
+
+/// @brief Looks up the builtin registered for @p head, if any - exposed so
+/// other compilation paths (e.g. `compile_with_cse()`, `eval_core/cse.hh`)
+/// can resolve unary `Fun` calls the same way `compile()` does, without a
+/// second registry.
+/// @param head The function symbol to look up.
+/// @return The builtin's implementation, or `std::nullopt` if none is
+///         registered for @p head.
+[[nodiscard]] std::optional<std::function<double(double)>>
+lookup_builtin_function(symbol_table::Symbol head);
 
 /// @brief Compiles @p expr into a directly-executable `Program`.
 /// @param expr The expression to compile.
