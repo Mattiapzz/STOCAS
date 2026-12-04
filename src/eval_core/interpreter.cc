@@ -111,6 +111,7 @@ void compile_node(AtomView node, std::vector<Instruction>& instructions, const S
       Instruction instr;
       instr.op = OpCode::Call1;
       instr.unary_fn = *fn;
+      instr.function_name = symbol_table::symbol_name(head);
       instructions.push_back(std::move(instr));
       return;
     }

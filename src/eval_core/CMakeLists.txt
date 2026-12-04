@@ -19,7 +19,15 @@ target_compile_features(eval_core PUBLIC cxx_std_20)
 target_link_libraries(
   eval_core
   PUBLIC stocas::atom_core stocas::symbol_table
-  PRIVATE $<BUILD_INTERFACE:stocas::project_options> $<BUILD_INTERFACE:stocas::sanitizers>)
+  PRIVATE ${CMAKE_DL_LIBS} $<BUILD_INTERFACE:stocas::project_options>
+          $<BUILD_INTERFACE:stocas::sanitizers>)
+
+# codegen.cc (M8-T3) shells out to the same C++ compiler this build itself
+# uses, to compile its own generated source at runtime - CMAKE_DL_LIBS
+# above is dlopen/dlsym's link requirement (empty on platforms, e.g.
+# macOS, where it's part of libc already; CMake supplies -ldl where it
+# isn't, e.g. glibc).
+target_compile_definitions(eval_core PRIVATE STOCAS_CXX_COMPILER="${CMAKE_CXX_COMPILER}")
 
 include(GNUInstallDirs)
 install(TARGETS eval_core EXPORT eval_coreTargets)

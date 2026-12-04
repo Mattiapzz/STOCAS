@@ -132,6 +132,7 @@ void compile_cse_node(AtomView node,
       Instruction instr;
       instr.op = OpCode::Call1;
       instr.unary_fn = *fn;
+      instr.function_name = symbol_table::symbol_name(head);
       instructions.push_back(std::move(instr));
       break;
     }

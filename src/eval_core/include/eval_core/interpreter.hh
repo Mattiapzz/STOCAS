@@ -5,6 +5,7 @@
 #include <functional>
 #include <optional>
 #include <span>
+#include <string>
 #include <vector>
 
 #include <atom_core/atom.hh>
@@ -64,6 +65,10 @@ struct Instruction {
   double constant = 0.0; ///< `PushConst`'s value.
   std::size_t slot = 0;  ///< `LoadVar`'s input index, or `StoreSlot`/`LoadSlot`'s CSE slot index.
   std::function<double(double)> unary_fn; ///< `Call1`'s function.
+  /// @brief `Call1`'s function head, fully-qualified (`symbol_table::
+  /// symbol_name()`) - `unary_fn` alone can't be serialized to C++ source,
+  /// so `eval_core::codegen` (M8-T3) matches on this name instead.
+  std::string function_name;
 };
 
 /// @brief A compiled, directly-executable program: a flat instruction
