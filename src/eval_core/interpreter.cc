@@ -180,6 +180,10 @@ void register_builtin_function(Symbol head, std::function<double(double)> fn) {
   BuiltinRegistry::instance().set(head, std::move(fn));
 }
 
+std::optional<std::function<double(double)>> lookup_builtin_function(Symbol head) {
+  return BuiltinRegistry::instance().get(head);
+}
+
 Program compile(AtomView expr, std::vector<Symbol> variables) {
   SlotMap slots;
   for (std::size_t i = 0; i < variables.size(); ++i) {
@@ -202,6 +206,7 @@ double evaluate(const Program& program, std::span<const double> inputs) {
 
   std::vector<double> stack;
   stack.reserve(program.instructions().size());
+  std::vector<double> slots(program.num_slots());
   for (const Instruction& instr : program.instructions()) {
     switch (instr.op) {
       case OpCode::PushConst:
@@ -209,6 +214,12 @@ double evaluate(const Program& program, std::span<const double> inputs) {
         break;
       case OpCode::LoadVar:
         stack.push_back(inputs[instr.slot]);
+        break;
+      case OpCode::StoreSlot:
+        slots[instr.slot] = stack.back();
+        break;
+      case OpCode::LoadSlot:
+        stack.push_back(slots[instr.slot]);
         break;
       case OpCode::Add: {
         const double rhs = stack.back();
