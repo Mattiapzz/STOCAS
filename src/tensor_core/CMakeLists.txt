@@ -30,3 +30,5 @@ install(
   FILE tensor_coreTargets.cmake
   NAMESPACE stocas::
   DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/tensor_core)
+
+add_subdirectory(python)
