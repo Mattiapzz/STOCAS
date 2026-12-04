@@ -27,3 +27,5 @@ install(
   FILE poly_coreTargets.cmake
   NAMESPACE stocas::
   DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/poly_core)
+
+add_subdirectory(python)

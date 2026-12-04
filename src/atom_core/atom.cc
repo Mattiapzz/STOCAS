@@ -273,4 +273,11 @@ Atom AtomStore::as_atom(AtomView view) const noexcept {
   return Atom(this, view.index_);
 }
 
+AtomView AtomStore::view_at(std::uint32_t index) const {
+  if (index >= impl_->nodes.size()) {
+    throw std::out_of_range("AtomStore::view_at: index out of range");
+  }
+  return AtomView(this, index);
+}
+
 } // namespace atom_core

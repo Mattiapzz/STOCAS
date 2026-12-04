@@ -26,3 +26,5 @@ install(
   FILE calculus_coreTargets.cmake
   NAMESPACE stocas::
   DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/calculus_core)
+
+add_subdirectory(python)
