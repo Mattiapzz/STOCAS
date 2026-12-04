@@ -11,6 +11,12 @@ target_include_directories(
 
 target_compile_features(stream_core PUBLIC cxx_std_20)
 
+# parallel_stream.cc (M7-T2) uses std::thread directly, which needs
+# explicit Threads::Threads linkage on some platforms (notably
+# Linux/glibc) - same rationale as pattern_core/CMakeLists.txt's identical
+# find_package.
+find_package(Threads REQUIRED)
+
 # atom_core (Atom/AtomView/AtomStore) and symbol_table (Symbol, get_symbol,
 # symbol_name) both appear in term_streamer.hh's public API, so both are
 # PUBLIC. numerica_core (BigInt/Rational) is only used in the .cc (Num
@@ -18,8 +24,8 @@ target_compile_features(stream_core PUBLIC cxx_std_20)
 target_link_libraries(
   stream_core
   PUBLIC stocas::atom_core stocas::symbol_table
-  PRIVATE stocas::numerica_core $<BUILD_INTERFACE:stocas::project_options>
-          $<BUILD_INTERFACE:stocas::sanitizers>)
+  PRIVATE stocas::numerica_core Threads::Threads
+          $<BUILD_INTERFACE:stocas::project_options> $<BUILD_INTERFACE:stocas::sanitizers>)
 
 include(GNUInstallDirs)
 install(TARGETS stream_core EXPORT stream_coreTargets)
