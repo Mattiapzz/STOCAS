@@ -144,11 +144,14 @@ jobs:
       - name: Build
         run: cmake --build build/sanitizer
       - name: Test
-        # hello_core_python_tests is excluded here: loading an ASan/TSan
-        # -instrumented .dylib/.so into an unsanitized Python interpreter is
-        # a known incompatibility, not a real bug (see [numerica_core] test
-        # exclusion note in test/hello_core/CMakeLists.txt).
-        run: ctest --test-dir build/sanitizer --output-on-failure -E hello_core_python_tests
+        # hello_core_python_tests/atom_core_python_tests are excluded here:
+        # loading an ASan/TSan-instrumented .dylib/.so into an unsanitized
+        # Python interpreter is a known incompatibility, not a real bug -
+        # confirmed again when atom_core_python_tests (M9-T1) hit the exact
+        # same failure mode under this same job.
+        run: >
+          ctest --test-dir build/sanitizer --output-on-failure -E
+          "hello_core_python_tests|atom_core_python_tests"
 
   sanitizer-tsan:
     name: linux-tsan
@@ -174,8 +177,11 @@ jobs:
       - name: Build
         run: cmake --build build/sanitizer
       - name: Test
-        # See the sanitizers job's identical note on hello_core_python_tests.
-        run: ctest --test-dir build/sanitizer --output-on-failure -E hello_core_python_tests
+        # See the sanitizers job's identical note on hello_core_python_tests/
+        # atom_core_python_tests.
+        run: >
+          ctest --test-dir build/sanitizer --output-on-failure -E
+          "hello_core_python_tests|atom_core_python_tests"
 
   fuzz-parser:
     name: atom_core parser fuzz (non-blocking)
@@ -260,8 +266,11 @@ jobs:
       - name: Build
         run: cmake --build build/sanitizer
       - name: Test
-        # See the sanitizers job's identical note on hello_core_python_tests.
-        run: ctest --test-dir build/sanitizer --output-on-failure -E hello_core_python_tests
+        # See the sanitizers job's identical note on hello_core_python_tests/
+        # atom_core_python_tests.
+        run: >
+          ctest --test-dir build/sanitizer --output-on-failure -E
+          "hello_core_python_tests|atom_core_python_tests"
 
   shared-libs:
     name: BUILD_SHARED_LIBS=ON (non-blocking)
