@@ -149,3 +149,31 @@ TEST_CASE("rational_multivariate_gcd: mismatched variable lists throw", "[poly_c
   Poly b = term(field, {y}, {1}, 1);
   REQUIRE_THROWS_AS(rational_multivariate_gcd(field, a, b), std::invalid_argument);
 }
+
+TEST_CASE("rational_multivariate_gcd: recovers a coefficient too large for any single prime "
+          "via multi-prime CRT combination",
+          "[poly_core][mv_gcd][crt]") {
+  // gcd_target = x + C is already monic (finite_field_multivariate_gcd
+  // always normalizes its result to leading coefficient 1, so the true GCD
+  // over Q must already be monic too - the interesting large coefficient
+  // has to live in a lower-order term, not the leading one). C is chosen
+  // comfortably above kMultivariateGcdPrimes's largest single prime
+  // (2^61-1)'s own Rational::reconstruct bound (~2^30, ~1.07e9) but well
+  // within the two-prime combined bound (~2^45, ~4.7e13) - so this
+  // specific case can only succeed via the CRT fallback, not any single
+  // prime alone.
+  RationalField field;
+  symbol_table::Symbol x = symbol_table::get_symbol(kNs, "mx8");
+  constexpr long long kLargeCoefficient = 2'000'000'000'000LL; // 2e12
+  Poly gcd_target = term(field, {x}, {1}, 1) + term(field, {x}, {0}, kLargeCoefficient);
+  // Coprime cofactors (x+2, x+3): their difference is the nonzero constant
+  // 1, so gcd(x+2, x+3) == 1, and each is coprime to gcd_target too as long
+  // as kLargeCoefficient != 2, 3 (trivially true here).
+  Poly cofactor_a = term(field, {x}, {1}, 1) + term(field, {x}, {0}, 2);
+  Poly cofactor_b = term(field, {x}, {1}, 1) + term(field, {x}, {0}, 3);
+  Poly a = gcd_target * cofactor_a;
+  Poly b = gcd_target * cofactor_b;
+
+  Poly g = rational_multivariate_gcd(field, a, b);
+  REQUIRE(g == gcd_target);
+}

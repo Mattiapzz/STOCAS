@@ -9,6 +9,7 @@
 #include <vector>
 
 #include <algebra_core/concepts.hh>
+#include <algebra_core/generic_algorithms.hh>
 #include <algebra_core/rings.hh>
 #include <numerica_core/finite_field.hh>
 #include <numerica_core/rational.hh>
@@ -99,11 +100,24 @@
 /// closing this gap fully is out of scope for now, tracked the same way as
 /// this file's other deferrals below.
 ///
-/// Deferred: combining several primes via CRT for coefficients too large
-/// for a single prime's reconstruction bound (`kMultivariateGcdPrimes` is
-/// tried one prime at a time, not combined) - out of scope for M4-T2, noted
-/// in the roadmap as a later enhancement, same spirit as M4-T1 deferring
-/// subresultant PRS.
+/// Multi-prime CRT combination: `rational_multivariate_gcd()` first tries
+/// each prime in `kMultivariateGcdPrimes` alone, same as before (the common
+/// case - most coefficients reconstruct from a single large prime, so this
+/// preserves the original fast path exactly). Only if every single prime
+/// fails does it fall back to combining every successfully-computed
+/// finite-field GCD across primes via the Chinese Remainder Theorem
+/// (`detail::reconstruct_combined()`) into one residue mod the *product* of
+/// those primes, extending the effective reconstruction bound far past any
+/// single prime's - e.g. `kMultivariateGcdPrimes`'s two Mersenne primes
+/// combined give a bound around 2^45 instead of 2^61-1 alone's 2^30. This
+/// can only ever *improve* the success rate, never reduce correctness: the
+/// combined candidate still passes through the exact same
+/// divides-both-inputs verification every other candidate does before ever
+/// being returned (see `rational_multivariate_gcd()`'s body) - a wrong
+/// combination (e.g. from an unlucky prime spuriously zeroing a monomial
+/// for one factor) fails that check and falls through to the existing
+/// "exhausted every prime" failure, exactly as it did before this was
+/// added, rather than ever risking a silently-wrong answer.
 namespace poly_core {
 
 // Forward declaration: detail::content_in() below needs to call this
@@ -545,9 +559,9 @@ finite_field_multivariate_gcd(const Field& field,
 }
 
 /// @brief A short, fixed list of known primes (Mersenne primes M31 and
-/// M61), tried one at a time by rational_multivariate_gcd(). Combining
-/// several primes via CRT for coefficients too large for a single prime's
-/// reconstruction bound is deferred (see this file's header comment).
+/// M61), tried one at a time by rational_multivariate_gcd() before falling
+/// back to combining them via CRT (see this file's header comment) if no
+/// single one suffices.
 inline constexpr std::array<std::uint64_t, 2> kMultivariateGcdPrimes = {
     2147483647ULL,          // 2^31 - 1
     2305843009213693951ULL, // 2^61 - 1
@@ -641,6 +655,117 @@ reconstruct_polynomial(
   return result;
 }
 
+/// @param r1 A residue mod @p m1.
+/// @param m1 The first modulus.
+/// @param r2 A residue mod @p m2.
+/// @param m2 The second modulus.
+/// @return The unique residue mod `m1 * m2` congruent to @p r1 mod @p m1
+///         and @p r2 mod @p m2, via the Chinese Remainder Theorem (Bezout
+///         coefficients from `algebra_core::extended_gcd` over
+///         `IntegerRing`). Requires `m1`/`m2` coprime - guaranteed here
+///         since `kMultivariateGcdPrimes`' entries are distinct primes.
+[[nodiscard]] inline numerica_core::BigInt crt_combine(const numerica_core::BigInt& r1,
+                                                       const numerica_core::BigInt& m1,
+                                                       const numerica_core::BigInt& r2,
+                                                       const numerica_core::BigInt& m2) {
+  const algebra_core::IntegerRing integers;
+  const algebra_core::ExtendedGcdResult<algebra_core::IntegerRing> bezout =
+      algebra_core::extended_gcd(integers, m1, m2);
+  // bezout.x * m1 + bezout.y * m2 == bezout.gcd (== 1 up to sign, for
+  // coprime m1/m2): r1*bezout.y*m2 + r2*bezout.x*m1 is then congruent to r1
+  // mod m1 (the r2 term vanishes mod m1, and bezout.y*m2 == 1 mod m1) and
+  // to r2 mod m2 by the symmetric argument.
+  const numerica_core::BigInt combined = r1 * bezout.y * m2 + r2 * bezout.x * m1;
+  return canonical_residue(combined, m1 * m2);
+}
+
+/// @brief Combines every `(gcd_mod, prime)` pair's finite-field GCD into one
+/// residue mod the product of every prime present, via CRT per coefficient,
+/// then attempts rational reconstruction from that combined modulus - the
+/// multi-prime fallback `rational_multivariate_gcd()` reaches for only
+/// after every single prime in `kMultivariateGcdPrimes` has already failed
+/// alone (see this file's header comment on why this can only improve,
+/// never weaken, correctness).
+///
+/// A monomial missing from one prime's result is treated as residue 0 for
+/// that prime when combining (the alternative - a genuinely nonzero
+/// coefficient happening to vanish exactly mod one of these specific large
+/// primes - is astronomically unlikely, and the caller re-verifies the
+/// final candidate by exact division regardless of how it was built).
+/// @param gcd_mods Each prime's finite-field GCD, paired with that prime.
+/// @param rationals The rational field.
+/// @param variables The shared variable list every entry in @p gcd_mods is
+///        defined over.
+/// @return std::nullopt if any coefficient fails to reconstruct within the
+///         combined modulus's bound.
+[[nodiscard]] inline std::optional<MultivariatePolynomial<algebra_core::RationalField>>
+reconstruct_combined(
+    const std::vector<
+        std::pair<MultivariatePolynomial<algebra_core::FiniteFieldRing<std::uint64_t>>,
+                  std::uint64_t>>& gcd_mods,
+    const algebra_core::RationalField& rationals,
+    const std::vector<symbol_table::Symbol>& variables) {
+  numerica_core::BigInt combined_modulus(static_cast<std::int64_t>(gcd_mods[0].second));
+  std::vector<std::pair<Monomial, numerica_core::BigInt>> combined_terms;
+  for (const auto& term : gcd_mods[0].first.terms()) {
+    combined_terms.emplace_back(
+        term.first, numerica_core::BigInt(static_cast<std::int64_t>(term.second.value())));
+  }
+
+  for (std::size_t i = 1; i < gcd_mods.size(); ++i) {
+    const MultivariatePolynomial<algebra_core::FiniteFieldRing<std::uint64_t>>& poly =
+        gcd_mods[i].first;
+    const numerica_core::BigInt prime_big(static_cast<std::int64_t>(gcd_mods[i].second));
+
+    std::vector<std::pair<Monomial, numerica_core::BigInt>> this_terms;
+    for (const auto& term : poly.terms()) {
+      this_terms.emplace_back(
+          term.first, numerica_core::BigInt(static_cast<std::int64_t>(term.second.value())));
+    }
+
+    std::vector<std::pair<Monomial, numerica_core::BigInt>> merged;
+    merged.reserve(combined_terms.size() + this_terms.size());
+    std::vector<bool> consumed(this_terms.size(), false);
+    for (const auto& [monomial, residue] : combined_terms) {
+      numerica_core::BigInt other_residue(0);
+      for (std::size_t j = 0; j < this_terms.size(); ++j) {
+        if (this_terms[j].first == monomial) {
+          other_residue = this_terms[j].second;
+          consumed[j] = true;
+          break;
+        }
+      }
+      merged.emplace_back(monomial,
+                          crt_combine(residue, combined_modulus, other_residue, prime_big));
+    }
+    for (std::size_t j = 0; j < this_terms.size(); ++j) {
+      if (!consumed[j]) {
+        merged.emplace_back(
+            this_terms[j].first,
+            crt_combine(
+                numerica_core::BigInt(0), combined_modulus, this_terms[j].second, prime_big));
+      }
+    }
+
+    combined_terms = std::move(merged);
+    combined_modulus = combined_modulus * prime_big;
+  }
+
+  MultivariatePolynomial<algebra_core::RationalField> result(rationals, variables);
+  for (const auto& [monomial, residue] : combined_terms) {
+    std::optional<numerica_core::Rational> reconstructed =
+        numerica_core::Rational::reconstruct(residue, combined_modulus);
+    if (!reconstructed.has_value()) {
+      return std::nullopt;
+    }
+    if (!(*reconstructed == numerica_core::Rational(0))) {
+      result = result + MultivariatePolynomial<algebra_core::RationalField>::from_term(
+                            rationals, variables, monomial, *reconstructed);
+    }
+  }
+  return result;
+}
+
 } // namespace detail
 
 /// @brief Multivariate GCD over ℚ: reduces @p a, @p b mod a large prime,
@@ -648,7 +773,11 @@ reconstruct_polynomial(
 /// each coefficient back to ℚ via rational reconstruction, and verifies the
 /// result by exact multivariate division before returning it - retrying
 /// with the next prime in kMultivariateGcdPrimes on any failure (unlucky
-/// prime, failed reconstruction, or a failed division check).
+/// prime, failed reconstruction, or a failed division check). If every
+/// single prime fails, falls back to combining every successfully-computed
+/// finite-field GCD via CRT (see this file's header comment) before giving
+/// up - still gated by the same divides-both-inputs verification either
+/// way.
 /// @param rationals The rational field.
 /// @param a The first polynomial.
 /// @param b The second polynomial.
@@ -656,8 +785,9 @@ reconstruct_polynomial(
 /// @throws std::invalid_argument if @p a and @p b don't share the same
 ///         variable list.
 /// @throws std::runtime_error if every prime in kMultivariateGcdPrimes
-///         fails (extremely unlikely for the fixed, well-known primes
-///         used here, absent pathological coefficients).
+///         fails individually and combined via CRT (extremely unlikely for
+///         the fixed, well-known primes used here, absent pathological
+///         coefficients).
 [[nodiscard]] inline MultivariatePolynomial<algebra_core::RationalField>
 rational_multivariate_gcd(const algebra_core::RationalField& rationals,
                           const MultivariatePolynomial<algebra_core::RationalField>& a,
@@ -675,35 +805,65 @@ rational_multivariate_gcd(const algebra_core::RationalField& rationals,
     return MultivariatePolynomial<algebra_core::RationalField>(rationals, a.variables());
   }
 
+  const auto verified_candidate =
+      [&](const MultivariatePolynomial<algebra_core::RationalField>& candidate)
+      -> std::optional<MultivariatePolynomial<algebra_core::RationalField>> {
+    if (candidate.is_zero()) {
+      return std::nullopt;
+    }
+    auto [quotient_a, remainder_a] = multivariate_div_rem(rationals, a, candidate);
+    if (!remainder_a.is_zero()) {
+      return std::nullopt;
+    }
+    auto [quotient_b, remainder_b] = multivariate_div_rem(rationals, b, candidate);
+    if (!remainder_b.is_zero()) {
+      return std::nullopt;
+    }
+    return candidate;
+  };
+
+  std::vector<std::pair<MultivariatePolynomial<algebra_core::FiniteFieldRing<std::uint64_t>>,
+                        std::uint64_t>>
+      gcd_mods;
+  gcd_mods.reserve(kMultivariateGcdPrimes.size());
+
   for (std::uint64_t prime : kMultivariateGcdPrimes) {
     try {
       algebra_core::FiniteFieldRing<std::uint64_t> field_ring(prime);
       auto a_mod = detail::reduce_polynomial_mod(a, field_ring, prime);
       auto b_mod = detail::reduce_polynomial_mod(b, field_ring, prime);
       auto gcd_mod = finite_field_multivariate_gcd(field_ring, a_mod, b_mod);
+      gcd_mods.emplace_back(gcd_mod, prime);
 
       std::optional<MultivariatePolynomial<algebra_core::RationalField>> gcd_candidate =
           detail::reconstruct_polynomial(gcd_mod, rationals, prime);
-      if (!gcd_candidate.has_value() || gcd_candidate->is_zero()) {
-        continue;
+      if (gcd_candidate.has_value()) {
+        if (auto verified = verified_candidate(*gcd_candidate)) {
+          return *verified;
+        }
       }
-
-      auto [quotient_a, remainder_a] = multivariate_div_rem(rationals, a, *gcd_candidate);
-      if (!remainder_a.is_zero()) {
-        continue;
-      }
-      auto [quotient_b, remainder_b] = multivariate_div_rem(rationals, b, *gcd_candidate);
-      if (!remainder_b.is_zero()) {
-        continue;
-      }
-      return *gcd_candidate;
     } catch (const std::domain_error&) {
       continue; // Unlucky prime; try the next one.
     }
   }
+
+  // No single prime sufficed (most likely: a true coefficient larger than
+  // any one prime's reconstruction bound) - try combining whatever
+  // finite-field GCDs were actually computed via CRT (see this file's
+  // header comment).
+  if (gcd_mods.size() >= 2) {
+    std::optional<MultivariatePolynomial<algebra_core::RationalField>> combined_candidate =
+        detail::reconstruct_combined(gcd_mods, rationals, a.variables());
+    if (combined_candidate.has_value()) {
+      if (auto verified = verified_candidate(*combined_candidate)) {
+        return *verified;
+      }
+    }
+  }
+
   throw std::runtime_error(
       "poly_core::rational_multivariate_gcd: failed to compute a verified gcd (exhausted "
-      "kMultivariateGcdPrimes)");
+      "kMultivariateGcdPrimes, individually and combined via CRT)");
 }
 
 } // namespace poly_core
