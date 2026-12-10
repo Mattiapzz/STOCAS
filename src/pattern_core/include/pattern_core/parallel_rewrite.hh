@@ -37,7 +37,9 @@ namespace pattern_core {
 /// up front (`atom_core::Atom` has no default constructor); every element
 /// returned by parallel_replace_all() has `result` populated.
 struct ParallelRewriteResult {
+  /// The private store `result` was rewritten in.
   std::unique_ptr<atom_core::AtomStore> store;
+  /// The rewritten atom, belonging to `store`.
   std::optional<atom_core::Atom> result;
 };
 

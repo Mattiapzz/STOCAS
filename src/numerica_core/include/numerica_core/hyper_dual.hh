@@ -35,11 +35,14 @@ namespace numerica_core {
 /// derivative order, needed by calculus_core's series expansion (M6).
 template <DualScalar F, std::size_t Order> class HyperDual {
 public:
+  /// @param coefficients The Taylor coefficients a_0..a_Order, in order.
   explicit HyperDual(std::array<F, Order + 1> coefficients)
     : coefficients_(std::move(coefficients)) {}
 
   /// @brief An independent variable at @p value: coefficient 1 is 1, all
   /// higher-order coefficients are 0 (requires Order >= 1).
+  /// @param value The expansion point's value (coefficient 0).
+  /// @return A HyperDual representing the identity function at @p value.
   [[nodiscard]] static HyperDual variable(F value) {
     static_assert(Order >= 1, "HyperDual::variable requires Order >= 1");
     std::array<F, Order + 1> coefficients{};
@@ -52,6 +55,8 @@ public:
   }
 
   /// @brief A constant: coefficient 0 is @p value, all others 0.
+  /// @param value The constant's value.
+  /// @return A HyperDual representing the constant function @p value.
   [[nodiscard]] static HyperDual constant(F value) {
     std::array<F, Order + 1> coefficients{};
     coefficients[0] = std::move(value);
@@ -61,8 +66,11 @@ public:
     return HyperDual(std::move(coefficients));
   }
 
+  /// @param k The coefficient index, 0 <= k <= Order.
+  /// @return The k-th Taylor coefficient a_k.
   [[nodiscard]] const F& coefficient(std::size_t k) const noexcept { return coefficients_[k]; }
 
+  /// @param k The derivative order, 0 <= k <= Order.
   /// @return The k-th derivative f^(k)(x0), for 0 <= k <= Order.
   [[nodiscard]] F derivative(std::size_t k) const {
     F result = coefficients_[k];
@@ -72,6 +80,8 @@ public:
     return result;
   }
 
+  /// @param other The right-hand operand.
+  /// @return The sum of this series and @p other, coefficientwise.
   [[nodiscard]] HyperDual operator+(const HyperDual& other) const {
     std::array<F, Order + 1> result{};
     for (std::size_t k = 0; k <= Order; ++k) {
@@ -80,6 +90,8 @@ public:
     return HyperDual(std::move(result));
   }
 
+  /// @param other The right-hand operand.
+  /// @return The difference of this series and @p other, coefficientwise.
   [[nodiscard]] HyperDual operator-(const HyperDual& other) const {
     std::array<F, Order + 1> result{};
     for (std::size_t k = 0; k <= Order; ++k) {
@@ -89,6 +101,8 @@ public:
   }
 
   /// @brief Cauchy product: (fg)_k = sum_{i=0}^{k} f_i * g_{k-i}.
+  /// @param other The right-hand operand.
+  /// @return The product of this series and @p other.
   [[nodiscard]] HyperDual operator*(const HyperDual& other) const {
     std::array<F, Order + 1> result{};
     for (std::size_t k = 0; k <= Order; ++k) {
@@ -104,6 +118,8 @@ public:
   /// @brief Division, solved from the Cauchy product identity `this ==
   /// (this/other) * other`: `q_0 = f_0/g_0`, then for `k >= 1`,
   /// `q_k = (f_k - sum_{i=0}^{k-1} q_i * g_{k-i}) / g_0`.
+  /// @param other The right-hand operand (divisor).
+  /// @return The quotient of this series and @p other.
   /// @throws std::domain_error if `other`'s constant term is `0` - a
   ///         genuine pole at the expansion point, which this Taylor-only
   ///         type cannot represent (see hyper_dual.hh's file comment).
@@ -127,6 +143,8 @@ public:
 
   /// @brief Composition with exp: standard Taylor-coefficient recurrence
   /// c_0 = exp(b_0); c_k = (1/k) * sum_{i=1}^{k} i * b_i * c_{k-i}.
+  /// @param x The series to compose exp with.
+  /// @return exp(x) as a truncated Taylor series.
   [[nodiscard]] static HyperDual exp(const HyperDual& x) {
     std::array<F, Order + 1> c{};
     c[0] = F::exp(x.coefficients_[0]);
@@ -140,9 +158,11 @@ public:
     return HyperDual(std::move(c));
   }
 
-  /// @brief Composition with log: `exp`'s inverse recurrence, derived from
-  /// `(log(g))' == g'/g`: `c_0 = log(b_0)`, then for `k >= 1`,
-  /// `c_k = (b_k - (1/k) * sum_{i=1}^{k-1} i * c_i * b_{k-i}) / b_0`.
+  /// @brief Composition with log, the inverse recurrence of exp derived from
+  /// (log(g)) differentiating to g'/g: c_0 = log(b_0), then for k >= 1,
+  /// c_k = (b_k - (1/k) * sum_{i=1}^{k-1} i * c_i * b_{k-i}) / b_0.
+  /// @param x The series to compose log with.
+  /// @return The natural logarithm of @p x, as a truncated Taylor series.
   /// @throws std::domain_error if `x`'s constant term is `<= 0` (real log
   ///         is undefined there).
   [[nodiscard]] static HyperDual log(const HyperDual& x) {
@@ -165,6 +185,8 @@ public:
   /// mutually recursive: `sin' = cos`, `cos' = -sin`): `s_0 = sin(b_0)`,
   /// `c_0 = cos(b_0)`, then for `k >= 1`, `k*s_k = sum_{i=1}^{k} i*b_i*c_{k-i}`
   /// and `k*c_k = -sum_{i=1}^{k} i*b_i*s_{k-i}`.
+  /// @param x The series to compose sin with.
+  /// @return sin(x) as a truncated Taylor series.
   [[nodiscard]] static HyperDual sin(const HyperDual& x)
     requires TrigDualScalar<F>
   {
@@ -173,6 +195,8 @@ public:
 
   /// @brief Composition with cos - see `sin()`'s comment for the joint
   /// recurrence.
+  /// @param x The series to compose cos with.
+  /// @return cos(x) as a truncated Taylor series.
   [[nodiscard]] static HyperDual cos(const HyperDual& x)
     requires TrigDualScalar<F>
   {

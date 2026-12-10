@@ -18,6 +18,10 @@ namespace detail {
 /// @brief 64-bit-modulus multiply-mod, using a 128-bit intermediate product.
 /// Falls back to a portable schoolbook 64x64->128 split when the compiler
 /// doesn't provide a native 128-bit integer (e.g. MSVC).
+/// @param a The first factor, < modulus.
+/// @param b The second factor, < modulus.
+/// @param modulus The field modulus.
+/// @return `(a * b) % modulus`.
 inline std::uint64_t mul_mod_u64(std::uint64_t a, std::uint64_t b, std::uint64_t modulus) {
 #if defined(__SIZEOF_INT128__)
   const unsigned __int128 product = static_cast<unsigned __int128>(a) * b;
@@ -59,16 +63,22 @@ inline std::uint64_t mul_mod_u64(std::uint64_t a, std::uint64_t b, std::uint64_t
 /// instruction) and a 128-bit-intermediate reduction for u64.
 template <FiniteFieldValueType T> class FiniteField {
 public:
+  /// @brief The underlying unsigned integer representation.
   using ValueType = T;
 
   /// @brief Constructs the residue of @p value modulo @p modulus.
   /// @param modulus The field modulus. Must be > 1; primality is the
   ///        caller's responsibility (not checked, to keep construction O(1)).
+  /// @param value The value to reduce modulo @p modulus.
   FiniteField(T modulus, T value) noexcept : modulus_(modulus), value_(value % modulus) {}
 
+  /// @return The canonical residue, in [0, modulus()).
   [[nodiscard]] T value() const noexcept { return value_; }
+  /// @return The field modulus.
   [[nodiscard]] T modulus() const noexcept { return modulus_; }
 
+  /// @param other The right-hand operand.
+  /// @return The sum of this value and @p other.
   [[nodiscard]] FiniteField operator+(const FiniteField& other) const {
     T sum = value_ + other.value_;
     if (sum >= modulus_ || sum < value_) { // sum < value_ catches T overflow wraparound
@@ -77,6 +87,8 @@ public:
     return FiniteField(modulus_, sum);
   }
 
+  /// @param other The right-hand operand.
+  /// @return The difference of this value and @p other.
   [[nodiscard]] FiniteField operator-(const FiniteField& other) const {
     T diff = value_ - other.value_;
     if (value_ < other.value_) {
@@ -85,6 +97,8 @@ public:
     return FiniteField(modulus_, diff);
   }
 
+  /// @param other The right-hand operand.
+  /// @return The product of this value and @p other.
   [[nodiscard]] FiniteField operator*(const FiniteField& other) const {
     if constexpr (std::same_as<T, std::uint32_t>) {
       const std::uint64_t product = static_cast<std::uint64_t>(value_) * other.value_;
@@ -94,6 +108,7 @@ public:
     }
   }
 
+  /// @return The negation of this value.
   [[nodiscard]] FiniteField operator-() const {
     return FiniteField(modulus_, value_ == 0 ? 0 : modulus_ - value_);
   }
@@ -102,6 +117,7 @@ public:
   /// (value^(modulus-2) mod modulus). Requires the modulus to be prime;
   /// avoids the signed-overflow trap an extended-Euclid implementation
   /// would hit for moduli near the top of the u64 range.
+  /// @return The multiplicative inverse of this value.
   /// @throws std::domain_error if this value is zero (never invertible).
   [[nodiscard]] FiniteField inv() const {
     if (value_ == 0) {
@@ -120,6 +136,8 @@ public:
     return result;
   }
 
+  /// @param other The value to compare against.
+  /// @return true if the two values have the same modulus and residue.
   [[nodiscard]] bool operator==(const FiniteField& other) const {
     return modulus_ == other.modulus_ && value_ == other.value_;
   }

@@ -47,11 +47,14 @@ public:
 
   /// @brief Allocates @p size bytes aligned to @p alignment out of the
   /// current chunk, growing the arena with a new chunk if necessary.
+  /// @param size Number of bytes to allocate.
+  /// @param alignment Required alignment, in bytes.
   /// @return Never null.
   [[nodiscard]] void* allocate(std::size_t size, std::size_t alignment);
 
   /// @brief Convenience wrapper: allocates storage for a `T` and
   /// placement-`new`-constructs it in place.
+  /// @param args Arguments forwarded to `T`'s constructor.
   /// @return A pointer to the constructed object, alive until the next
   ///         `reset()` (see the class-level ownership contract - `T`'s
   ///         destructor is never invoked by this class).

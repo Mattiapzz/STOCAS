@@ -22,6 +22,7 @@ public:
   BigInt() noexcept;
 
   /// @brief Constructs from a native 64-bit integer (small-int fast path).
+  /// @param value The integer value.
   BigInt(int64_t value) noexcept; // NOLINT(google-explicit-constructor)
 
   /// @brief Parses a base-10 string into a BigInt.
@@ -30,9 +31,15 @@ public:
   ///         base-10 integer literal.
   explicit BigInt(const std::string& decimal_string);
 
+  /// @param other The value to copy.
   BigInt(const BigInt& other);
+  /// @param other The value to move from.
   BigInt(BigInt&& other) noexcept;
+  /// @param other The value to copy.
+  /// @return A reference to this object.
   BigInt& operator=(const BigInt& other);
+  /// @param other The value to move from.
+  /// @return A reference to this object.
   BigInt& operator=(BigInt&& other) noexcept;
   ~BigInt();
 
@@ -50,27 +57,46 @@ public:
   ///         significant decimal digits.
   [[nodiscard]] double to_double() const;
 
+  /// @param other The right-hand operand.
+  /// @return The sum of this value and @p other.
   [[nodiscard]] BigInt operator+(const BigInt& other) const;
+  /// @param other The right-hand operand.
+  /// @return The difference of this value and @p other.
   [[nodiscard]] BigInt operator-(const BigInt& other) const;
+  /// @param other The right-hand operand.
+  /// @return The product of this value and @p other.
   [[nodiscard]] BigInt operator*(const BigInt& other) const;
 
   /// @brief Truncating (toward-zero) division.
+  /// @param other The divisor.
+  /// @return The quotient, truncated toward zero.
   /// @throws std::domain_error if @p other is zero.
   [[nodiscard]] BigInt operator/(const BigInt& other) const;
 
   /// @brief Remainder of truncating division (same sign as the dividend).
+  /// @param other The divisor.
+  /// @return The remainder of truncating division.
   /// @throws std::domain_error if @p other is zero.
   [[nodiscard]] BigInt operator%(const BigInt& other) const;
 
+  /// @return The negation of this value.
   [[nodiscard]] BigInt operator-() const;
 
+  /// @param other The value to compare against.
+  /// @return true if the two values are equal.
   [[nodiscard]] bool operator==(const BigInt& other) const;
+  /// @param other The value to compare against.
+  /// @return The ordering between this value and @p other.
   [[nodiscard]] std::strong_ordering operator<=>(const BigInt& other) const;
 
+  /// @param a The first value.
+  /// @param b The second value.
   /// @return The greatest common divisor of |a| and |b| (always non-negative).
   [[nodiscard]] static BigInt gcd(const BigInt& a, const BigInt& b);
 
   /// @brief Extended Euclidean algorithm.
+  /// @param a The first value.
+  /// @param b The second value.
   /// @return {g, x, y} such that a*x + b*y == g == gcd(a, b).
   [[nodiscard]] static std::tuple<BigInt, BigInt, BigInt> extended_gcd(const BigInt& a,
                                                                        const BigInt& b);

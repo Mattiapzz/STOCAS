@@ -20,7 +20,9 @@ namespace pattern_core {
 /// `replacement` uses must also appear (and get bound) in `pattern` -
 /// checked by substitute() at rewrite time.
 struct Rule {
+  /// The pattern to match against, possibly containing wildcards.
   atom_core::AtomView pattern;
+  /// The replacement template, substituted with the match's bindings.
   atom_core::AtomView replacement;
   /// Optional guard: when set, a structural match is only accepted if this
   /// returns true for the resulting bindings (e.g. to restrict a rule to

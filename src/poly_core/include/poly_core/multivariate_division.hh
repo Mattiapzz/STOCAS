@@ -21,6 +21,10 @@ namespace poly_core {
 /// @brief Divides @p dividend by @p divisor: `dividend = quotient*divisor +
 /// remainder`, where no term of `remainder` has a monomial divisible by
 /// `divisor`'s leading monomial.
+/// @param field The field instance used for coefficient arithmetic.
+/// @param dividend The polynomial to divide.
+/// @param divisor The polynomial to divide by.
+/// @return The `{quotient, remainder}` pair.
 /// @throws std::invalid_argument if the two polynomials don't share the
 ///         same variable list.
 /// @throws std::logic_error if @p divisor is zero.

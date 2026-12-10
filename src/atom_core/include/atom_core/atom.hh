@@ -36,21 +36,27 @@ public:
   /// @return The kind of node this view refers to.
   [[nodiscard]] AtomTag tag() const;
 
+  /// @return The numeric value.
   /// @throws std::logic_error if tag() != AtomTag::Num.
   [[nodiscard]] const numerica_core::Rational& as_num() const;
 
+  /// @return The variable's symbol.
   /// @throws std::logic_error if tag() != AtomTag::Var.
   [[nodiscard]] symbol_table::Symbol as_var() const;
 
+  /// @return The called function's symbol.
   /// @throws std::logic_error if tag() != AtomTag::Fun.
   [[nodiscard]] symbol_table::Symbol function_head() const;
 
   /// @return Child count for Add/Mul/Pow/Fun; 0 for Num/Var.
   [[nodiscard]] std::size_t child_count() const;
 
+  /// @param index Position of the child to retrieve, in storage order.
+  /// @return A view of the child at @p index.
   /// @throws std::out_of_range if @p index >= child_count().
   [[nodiscard]] AtomView child(std::size_t index) const;
 
+  /// @param other The view to compare against.
   /// @return true iff @p other is structurally equal to this atom (same
   ///         tag, same payload, and structurally equal children).
   [[nodiscard]] bool operator==(const AtomView& other) const;
@@ -60,13 +66,17 @@ public:
   /// AtomTag, then by payload (numeric value / symbol id / function head),
   /// then lexicographically by children. Used to canonicalize Add/Mul
   /// operand order (commutative flattening) during construction.
+  /// @param other The view to compare against.
+  /// @return The ordering between this view and @p other.
   [[nodiscard]] std::strong_ordering operator<=>(const AtomView& other) const;
 
   /// @brief A hash consistent with operator==: two views compare equal iff
   /// they hash equal AND compare bit-for-bit equal via the (slower) exact
   /// check `AtomStore` builders use internally for hash-consing.
+  /// @return The structural hash.
   [[nodiscard]] std::size_t structural_hash() const;
 
+  /// @param other The view to compare against.
   /// @return true iff @p other refers to literally the same arena slot in
   ///         the same store - a stronger, O(1) check than operator==
   ///         (which is a full structural comparison), useful for asserting
@@ -98,6 +108,7 @@ public:
   /// directly to APIs that take a read-only view.
   operator AtomView() const noexcept { return view(); } // NOLINT(google-explicit-constructor)
 
+  /// @param other The atom to compare against.
   /// @return true iff @p other is structurally equal to this atom (see
   ///         `AtomView::operator==`).
   [[nodiscard]] bool operator==(const Atom& other) const { return view() == other.view(); }
@@ -140,9 +151,13 @@ public:
   /// @brief Builds a canonicalized (sorted, one level flattened) sum.
   /// Nested Add terms among @p terms are spliced into the result rather
   /// than nested, and terms are sorted by AtomView's canonical order.
+  /// @param terms The terms to sum.
+  /// @return The (possibly pre-existing, hash-consed) sum atom.
   [[nodiscard]] Atom add(std::span<const Atom> terms);
 
   /// @brief Same canonicalization as add(), for multiplication.
+  /// @param factors The factors to multiply.
+  /// @return The (possibly pre-existing, hash-consed) product atom.
   [[nodiscard]] Atom mul(std::span<const Atom> factors);
 
   /// @brief Builds `base^exponent`. Base and exponent order is preserved
@@ -166,6 +181,8 @@ public:
   /// every node an `AtomView` can reference is already interned in this
   /// store's arena for the store's lifetime; this performs no new
   /// allocation or interning, just reconstructs the handle.
+  /// @param view The view to recover an owning handle for.
+  /// @return The owning `Atom` handle for @p view.
   [[nodiscard]] Atom as_atom(AtomView view) const noexcept;
 
 private:

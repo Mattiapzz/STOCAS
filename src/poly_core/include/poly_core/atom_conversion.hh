@@ -33,6 +33,10 @@ namespace poly_core {
 
 /// @brief Converts @p atom into a `MultivariatePolynomial<RationalField>`
 /// over the explicit variable list @p variables.
+/// @param atom The expression to convert.
+/// @param field The rational field used for coefficient arithmetic.
+/// @param variables The ordered variable list the result is defined over.
+/// @return The equivalent polynomial.
 /// @throws std::invalid_argument if @p atom contains a `Fun` node, a
 ///         variable not present in @p variables, or a `Pow` whose exponent
 ///         is not a non-negative integer `Num` (use
@@ -45,6 +49,10 @@ atom_to_polynomial(atom_core::AtomView atom,
 /// @brief Converts @p atom into a `RationalPolynomial`, like
 /// atom_to_polynomial() but also accepting negative integer `Pow`
 /// exponents (taking a reciprocal).
+/// @param atom The expression to convert.
+/// @param field The rational field used for coefficient arithmetic.
+/// @param variables The ordered variable list the result is defined over.
+/// @return The equivalent rational function.
 /// @throws std::invalid_argument if @p atom contains a `Fun` node, a
 ///         variable not present in @p variables, or a `Pow` whose exponent
 ///         is not an integer `Num`.
@@ -56,6 +64,9 @@ atom_to_rational_polynomial(atom_core::AtomView atom,
                             const std::vector<symbol_table::Symbol>& variables);
 
 /// @brief Converts @p polynomial back into an `Atom`, built in @p store.
+/// @param polynomial The polynomial to convert.
+/// @param store The store @p polynomial's atom is built into.
+/// @return The equivalent atom.
 [[nodiscard]] atom_core::Atom
 polynomial_to_atom(const MultivariatePolynomial<algebra_core::RationalField>& polynomial,
                    atom_core::AtomStore& store);
@@ -65,6 +76,9 @@ polynomial_to_atom(const MultivariatePolynomial<algebra_core::RationalField>& po
 /// otherwise `Mul(numerator, Pow(denominator, -1))`, matching `atom_core`'s
 /// own `/` desugaring convention (so the result round-trips through
 /// `atom_core::print()`/`parse()` the same way hand-written division does).
+/// @param polynomial The rational function to convert.
+/// @param store The store @p polynomial's atom is built into.
+/// @return The equivalent atom.
 [[nodiscard]] atom_core::Atom rational_polynomial_to_atom(const RationalPolynomial& polynomial,
                                                           atom_core::AtomStore& store);
 

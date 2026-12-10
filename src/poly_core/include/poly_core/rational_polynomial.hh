@@ -18,6 +18,8 @@
 /// pattern (see algebra_core/rings.hh's `FiniteFieldRing<T>`).
 namespace poly_core {
 
+/// @brief A multivariate polynomial over `algebra_core::RationalField`, used
+/// as the numerator/denominator representation inside `RationalPolynomial`.
 using RationalPoly = MultivariatePolynomial<algebra_core::RationalField>;
 
 /// @brief A rational function `numerator() / denominator()` over ℚ, always
@@ -30,6 +32,9 @@ class RationalPolynomial {
 public:
   /// @brief Builds and reduces @p numerator / @p denominator to lowest
   /// terms.
+  /// @param field The rational field used for coefficient arithmetic.
+  /// @param numerator The numerator polynomial.
+  /// @param denominator The denominator polynomial.
   /// @throws std::invalid_argument if @p numerator and @p denominator don't
   ///         share the same variable list.
   /// @throws std::domain_error if @p denominator is the zero polynomial.
@@ -38,26 +43,53 @@ public:
                      RationalPoly denominator);
 
   /// @brief Builds `numerator / 1`.
+  /// @param field The rational field used for coefficient arithmetic.
+  /// @param numerator The polynomial to embed as a rational function.
+  /// @return The rational function `numerator / 1`.
   [[nodiscard]] static RationalPolynomial from_polynomial(const algebra_core::RationalField& field,
                                                           RationalPoly numerator);
 
+  /// @return The numerator of the reduced rational function.
   [[nodiscard]] const RationalPoly& numerator() const noexcept { return numerator_; }
+  /// @return The denominator of the reduced rational function (monic).
   [[nodiscard]] const RationalPoly& denominator() const noexcept { return denominator_; }
+  /// @return The variable list shared by numerator() and denominator().
   [[nodiscard]] const std::vector<symbol_table::Symbol>& variables() const noexcept {
     return numerator_.variables();
   }
 
+  /// @return Whether this rational function is the zero function.
   [[nodiscard]] bool is_zero() const noexcept { return numerator_.is_zero(); }
 
+  /// @brief Structural equality of the canonical (reduced) forms.
+  /// @param other The rational function to compare against.
+  /// @return True iff @p other has the same reduced numerator/denominator.
   [[nodiscard]] bool operator==(const RationalPolynomial& other) const;
 
+  /// @brief Adds two rational functions, reducing the result to lowest terms.
+  /// @param other The rational function to add.
+  /// @return The sum `*this + other`.
   [[nodiscard]] RationalPolynomial operator+(const RationalPolynomial& other) const;
+  /// @brief Subtracts two rational functions, reducing the result to lowest
+  /// terms.
+  /// @param other The rational function to subtract.
+  /// @return The difference `*this - other`.
   [[nodiscard]] RationalPolynomial operator-(const RationalPolynomial& other) const;
+  /// @brief Multiplies two rational functions, reducing the result to
+  /// lowest terms.
+  /// @param other The rational function to multiply by.
+  /// @return The product `*this * other`.
   [[nodiscard]] RationalPolynomial operator*(const RationalPolynomial& other) const;
 
+  /// @brief Divides two rational functions, reducing the result to lowest
+  /// terms.
+  /// @param other The rational function to divide by.
+  /// @return The quotient `*this / other`.
   /// @throws std::domain_error if @p other is zero.
   [[nodiscard]] RationalPolynomial operator/(const RationalPolynomial& other) const;
 
+  /// @brief Negates the numerator, leaving the denominator unchanged.
+  /// @return The additive inverse `-(*this)`.
   [[nodiscard]] RationalPolynomial operator-() const;
 
 private:
@@ -81,24 +113,45 @@ private:
 /// `algebra_core::Field` (and, trivially, `EuclideanDomain`).
 class RationalPolynomialField {
 public:
+  /// @brief The element type this ring-struct operates on.
   using Element = RationalPolynomial;
 
+  /// @param field The rational field used for coefficient arithmetic.
+  /// @param variables The ordered variable list every Element is defined over.
   RationalPolynomialField(const algebra_core::RationalField& field,
                           std::vector<symbol_table::Symbol> variables);
 
+  /// @return The additive identity (the zero rational function).
   [[nodiscard]] Element zero() const;
+  /// @return The multiplicative identity (`1`, as a rational function).
   [[nodiscard]] Element one() const;
+  /// @param a The left-hand operand.
+  /// @param b The right-hand operand.
+  /// @return `a + b`.
   [[nodiscard]] Element add(const Element& a, const Element& b) const { return a + b; }
+  /// @param a The left-hand operand.
+  /// @param b The right-hand operand.
+  /// @return `a - b`.
   [[nodiscard]] Element sub(const Element& a, const Element& b) const { return a - b; }
+  /// @param a The left-hand operand.
+  /// @param b The right-hand operand.
+  /// @return `a * b`.
   [[nodiscard]] Element mul(const Element& a, const Element& b) const { return a * b; }
+  /// @param a The value to negate.
+  /// @return `-a`.
   [[nodiscard]] Element neg(const Element& a) const { return -a; }
 
+  /// @param a The value to invert.
+  /// @return The multiplicative inverse of @p a.
   /// @throws std::domain_error if @p a is zero.
   [[nodiscard]] Element inv(const Element& a) const;
 
   /// @brief Every field is trivially a Euclidean domain: division is
   /// always exact, so the remainder is always zero - same rationale as
   /// `FiniteFieldRing<T>::div_rem`.
+  /// @param a The dividend.
+  /// @param b The divisor.
+  /// @return `{a / b, zero()}`.
   /// @throws std::domain_error if @p b is zero.
   [[nodiscard]] std::pair<Element, Element> div_rem(const Element& a, const Element& b) const {
     return {mul(a, inv(b)), zero()};

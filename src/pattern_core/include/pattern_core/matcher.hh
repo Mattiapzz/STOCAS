@@ -71,6 +71,9 @@ namespace pattern_core {
 /// they can be used as `std::map` keys (`Symbol` itself has no `operator<`
 /// - equality/identity is all the symbol table contract guarantees).
 struct SymbolIdLess {
+  /// @param lhs The left-hand symbol.
+  /// @param rhs The right-hand symbol.
+  /// @return true iff @p lhs's table-internal id is less than @p rhs's.
   [[nodiscard]] bool operator()(const symbol_table::Symbol& lhs,
                                 const symbol_table::Symbol& rhs) const noexcept {
     return lhs.id() < rhs.id();

@@ -40,15 +40,24 @@ template <typename R>
   requires algebra_core::Ring<R>
 class MultivariatePolynomial {
 public:
+  /// @brief This polynomial's coefficient type (`R::Element`).
   using Coeff = typename R::Element;
+  /// @brief A single `(monomial, coefficient)` term.
   using Term = std::pair<Monomial, Coeff>;
 
   /// @brief Builds the zero polynomial over @p variables.
+  /// @param ring The ring instance to build coefficients from; must outlive this polynomial.
+  /// @param variables The polynomial's fixed variable list.
   MultivariatePolynomial(const R& ring, std::vector<symbol_table::Symbol> variables)
     : ring_(&ring), variables_(std::move(variables)) {}
 
   /// @brief Builds a single-term polynomial `coefficient * monomial`.
   /// Omits the term entirely if @p coefficient is zero.
+  /// @param ring The ring instance to build coefficients from; must outlive the result.
+  /// @param variables The polynomial's fixed variable list.
+  /// @param monomial The term's monomial.
+  /// @param coefficient The term's coefficient.
+  /// @return The resulting single-term (or zero) polynomial.
   /// @throws std::invalid_argument if @p monomial.num_vars() != variables.size().
   [[nodiscard]] static MultivariatePolynomial from_term(const R& ring,
                                                         std::vector<symbol_table::Symbol> variables,
@@ -66,20 +75,28 @@ public:
   }
 
   /// @brief Builds a constant polynomial (monomial 1, i.e. all exponents 0).
+  /// @param ring The ring instance to build coefficients from; must outlive the result.
+  /// @param variables The polynomial's fixed variable list.
+  /// @param value The constant's value.
+  /// @return The resulting constant polynomial.
   [[nodiscard]] static MultivariatePolynomial
   constant(const R& ring, std::vector<symbol_table::Symbol> variables, Coeff value) {
     Monomial one(std::vector<Exponent>(variables.size(), 0));
     return from_term(ring, std::move(variables), std::move(one), std::move(value));
   }
 
+  /// @return This polynomial's fixed variable list.
   [[nodiscard]] const std::vector<symbol_table::Symbol>& variables() const noexcept {
     return variables_;
   }
 
+  /// @return The non-zero terms, in descending Monomial order.
   [[nodiscard]] const std::vector<Term>& terms() const noexcept { return terms_; }
 
+  /// @return The number of non-zero terms.
   [[nodiscard]] std::size_t num_terms() const noexcept { return terms_.size(); }
 
+  /// @return true iff this polynomial has no terms.
   [[nodiscard]] bool is_zero() const noexcept { return terms_.empty(); }
 
   /// @return The leading (highest-order) term.
@@ -91,10 +108,17 @@ public:
     return terms_.front();
   }
 
+  /// @brief Structural equality: same variable list and same terms.
+  /// @param other The polynomial to compare against.
+  /// @return true iff `*this` and @p other have equal variables() and terms().
   [[nodiscard]] bool operator==(const MultivariatePolynomial& other) const {
     return variables_ == other.variables_ && terms_ == other.terms_;
   }
 
+  /// @brief Adds two polynomials over the same variable list.
+  /// @param other The polynomial to add.
+  /// @return The sum `*this + other`.
+  /// @throws std::invalid_argument if @p other has a different variable list.
   [[nodiscard]] MultivariatePolynomial operator+(const MultivariatePolynomial& other) const {
     require_same_variables(other);
     MultivariatePolynomial result(*ring_, variables_);
@@ -102,6 +126,10 @@ public:
     return result;
   }
 
+  /// @brief Subtracts two polynomials over the same variable list.
+  /// @param other The polynomial to subtract.
+  /// @return The difference `*this - other`.
+  /// @throws std::invalid_argument if @p other has a different variable list.
   [[nodiscard]] MultivariatePolynomial operator-(const MultivariatePolynomial& other) const {
     require_same_variables(other);
     MultivariatePolynomial result(*ring_, variables_);
@@ -109,6 +137,8 @@ public:
     return result;
   }
 
+  /// @brief Negates every term's coefficient.
+  /// @return The additive inverse `-(*this)`.
   [[nodiscard]] MultivariatePolynomial operator-() const {
     MultivariatePolynomial result(*ring_, variables_);
     result.terms_.reserve(terms_.size());
@@ -118,6 +148,10 @@ public:
     return result;
   }
 
+  /// @brief Multiplies two polynomials over the same variable list.
+  /// @param other The polynomial to multiply by.
+  /// @return The product `*this * other`.
+  /// @throws std::invalid_argument if @p other has a different variable list.
   [[nodiscard]] MultivariatePolynomial operator*(const MultivariatePolynomial& other) const {
     require_same_variables(other);
     MultivariatePolynomial result(*ring_, variables_);
@@ -147,6 +181,7 @@ public:
     return result;
   }
 
+  /// @param var_index Index into variables() to query.
   /// @return The maximum exponent of variable @p var_index across all terms
   ///         (0 for the zero polynomial or if the variable never appears).
   /// @throws std::out_of_range if @p var_index >= variables().size().
@@ -168,6 +203,9 @@ public:
   /// at 0). Used by multivariate_gcd.hh to predict the GCD's leading
   /// coefficient in the main variable before eliminating the others (the
   /// "leading coefficient problem" - see that file's header comment).
+  /// @param var_index Index into variables() of the variable to isolate.
+  /// @return The leading coefficient in @p var_index, as a polynomial over
+  ///         the remaining variables.
   /// @throws std::out_of_range if @p var_index >= variables().size().
   [[nodiscard]] MultivariatePolynomial leading_coefficient_in(std::size_t var_index) const {
     if (var_index >= variables_.size()) {
@@ -209,6 +247,9 @@ public:
   /// is unchanged - the result's monomials simply always have exponent 0
   /// at @p var_index (see to_univariate()/embed_univariate() for moving
   /// between this padded representation and a true reduced-arity one).
+  /// @param var_index Index into variables() of the variable to substitute.
+  /// @param value The constant value to substitute in.
+  /// @return The resulting polynomial, over the same variable list.
   /// @throws std::out_of_range if @p var_index >= variables().size().
   [[nodiscard]] MultivariatePolynomial evaluate(std::size_t var_index, const Coeff& value) const {
     if (var_index >= variables_.size()) {
@@ -245,6 +286,9 @@ public:
   /// reached by evaluate()-ing away every other variable) down to a true
   /// single-variable polynomial, for use with univariate algorithms (e.g.
   /// univariate_gcd.hh). Inverse of embed_univariate().
+  /// @param var_index Index into variables() of the one variable this
+  ///        polynomial actually depends on.
+  /// @return The equivalent single-variable polynomial.
   /// @throws std::out_of_range if @p var_index >= variables().size().
   /// @throws std::logic_error if any term has a nonzero exponent at a
   ///         variable other than @p var_index.
@@ -270,6 +314,12 @@ public:
   /// @brief Embeds a single-variable polynomial into a wider variable list
   /// at position @p var_index (every other exponent is 0). Inverse of
   /// to_univariate().
+  /// @param ring The ring instance to build coefficients from; must outlive the result.
+  /// @param full_variables The wider variable list to embed into.
+  /// @param var_index Index into @p full_variables that @p univariate's
+  ///        single variable maps to.
+  /// @param univariate The single-variable polynomial to embed.
+  /// @return The embedded polynomial, over @p full_variables.
   /// @throws std::out_of_range if @p var_index >= full_variables.size().
   /// @throws std::invalid_argument if @p univariate has more than 1 variable.
   [[nodiscard]] static MultivariatePolynomial

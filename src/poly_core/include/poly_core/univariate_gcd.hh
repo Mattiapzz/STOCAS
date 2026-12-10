@@ -19,6 +19,8 @@ namespace poly_core {
 
 namespace detail {
 
+/// @param poly The polynomial to check.
+/// @throws std::invalid_argument if @p poly has more than one variable.
 template <typename R> void require_univariate(const MultivariatePolynomial<R>& poly) {
   if (poly.variables().size() != 1) {
     throw std::invalid_argument("poly_core: expected a univariate polynomial (exactly 1 variable)");
@@ -29,6 +31,10 @@ template <typename R> void require_univariate(const MultivariatePolynomial<R>& p
 
 /// @brief Polynomial long division: `a = quotient * b + remainder`, with
 /// `remainder` either zero or of strictly lower degree than `b`.
+/// @param field The base field.
+/// @param a The dividend.
+/// @param b The divisor.
+/// @return `{quotient, remainder}`.
 /// @throws std::invalid_argument if either polynomial is not univariate, or
 ///         if the two polynomials don't share the same variable.
 /// @throws std::logic_error if @p b is zero.
@@ -67,6 +73,9 @@ template <typename R>
 /// @brief Euclidean-algorithm GCD of two univariate polynomials over a
 /// field, normalized to be monic (leading coefficient 1) - the canonical
 /// "gcd up to units" representative for a field's polynomial ring.
+/// @param field The base field.
+/// @param a The first polynomial.
+/// @param b The second polynomial.
 /// @return The monic GCD, or the zero polynomial if both @p a and @p b are
 ///         zero.
 /// @throws std::invalid_argument if either polynomial is not univariate, or

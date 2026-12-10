@@ -35,43 +35,64 @@ concept TrigDualScalar = DualScalar<F> && requires(const F& a) {
 /// its first derivative through arithmetic via the chain rule.
 template <DualScalar F> class Dual {
 public:
+  /// @param value The value component.
+  /// @param derivative The derivative component.
   Dual(F value, F derivative) noexcept
     : value_(std::move(value)), derivative_(std::move(derivative)) {}
 
   /// @brief An independent variable: derivative 1 with respect to itself.
+  /// @param value The value to differentiate with respect to.
+  /// @return A Dual with the given value and derivative 1.
   [[nodiscard]] static Dual variable(F value) { return Dual(std::move(value), F(1.0)); }
 
   /// @brief A constant: derivative 0.
+  /// @param value The constant's value.
+  /// @return A Dual with the given value and derivative 0.
   [[nodiscard]] static Dual constant(F value) { return Dual(std::move(value), F(0.0)); }
 
+  /// @return The value component.
   [[nodiscard]] const F& value() const noexcept { return value_; }
+  /// @return The derivative component.
   [[nodiscard]] const F& derivative() const noexcept { return derivative_; }
 
+  /// @param other The right-hand operand.
+  /// @return The sum of this value and @p other, via the sum rule.
   [[nodiscard]] Dual operator+(const Dual& other) const {
     return Dual(value_ + other.value_, derivative_ + other.derivative_);
   }
 
+  /// @param other The right-hand operand.
+  /// @return The difference of this value and @p other, via the difference rule.
   [[nodiscard]] Dual operator-(const Dual& other) const {
     return Dual(value_ - other.value_, derivative_ - other.derivative_);
   }
 
+  /// @param other The right-hand operand.
+  /// @return The product of this value and @p other, via the product rule.
   [[nodiscard]] Dual operator*(const Dual& other) const {
     return Dual(value_ * other.value_, derivative_ * other.value_ + value_ * other.derivative_);
   }
 
+  /// @param other The right-hand operand.
+  /// @return The quotient of this value and @p other, via the quotient rule.
   [[nodiscard]] Dual operator/(const Dual& other) const {
     return Dual(value_ / other.value_,
                 (derivative_ * other.value_ - value_ * other.derivative_) /
                     (other.value_ * other.value_));
   }
 
+  /// @return The negation of this value.
   [[nodiscard]] Dual operator-() const { return Dual(-value_, -derivative_); }
 
+  /// @param x The argument.
+  /// @return exp(x), with the derivative propagated via `d/dx exp(x) = exp(x)`.
   [[nodiscard]] static Dual exp(const Dual& x) {
     const F exp_value = F::exp(x.value_);
     return Dual(exp_value, exp_value * x.derivative_);
   }
 
+  /// @param x The argument.
+  /// @return log(x), with the derivative propagated via `d/dx log(x) = 1/x`.
   [[nodiscard]] static Dual log(const Dual& x) {
     return Dual(F::log(x.value_), x.derivative_ / x.value_);
   }

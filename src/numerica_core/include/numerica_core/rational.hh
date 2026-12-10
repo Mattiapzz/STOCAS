@@ -18,35 +18,57 @@ public:
   Rational() noexcept;
 
   /// @brief Constructs an integer rational (value/1).
+  /// @param value The integer value.
   Rational(int64_t value) noexcept; // NOLINT(google-explicit-constructor)
 
   /// @brief Constructs an integer rational (value/1).
+  /// @param value The integer value.
   explicit Rational(BigInt value);
 
   /// @brief Constructs numerator/denominator, auto-reducing to lowest terms
   /// and normalizing the sign so the denominator is always positive.
+  /// @param numerator The numerator.
+  /// @param denominator The denominator.
   /// @throws std::domain_error if @p denominator is zero.
   Rational(BigInt numerator, BigInt denominator);
 
+  /// @return The (reduced) numerator.
   [[nodiscard]] const BigInt& numerator() const noexcept;
+  /// @return The (reduced, always positive) denominator.
   [[nodiscard]] const BigInt& denominator() const noexcept;
 
+  /// @param other The right-hand operand.
+  /// @return The sum of this value and @p other.
   [[nodiscard]] Rational operator+(const Rational& other) const;
+  /// @param other The right-hand operand.
+  /// @return The difference of this value and @p other.
   [[nodiscard]] Rational operator-(const Rational& other) const;
+  /// @param other The right-hand operand.
+  /// @return The product of this value and @p other.
   [[nodiscard]] Rational operator*(const Rational& other) const;
 
+  /// @param other The divisor.
+  /// @return The quotient of this value and @p other.
   /// @throws std::domain_error if @p other is zero.
   [[nodiscard]] Rational operator/(const Rational& other) const;
 
+  /// @return The negation of this value.
   [[nodiscard]] Rational operator-() const;
 
   /// @brief Multiplicative inverse.
+  /// @return The multiplicative inverse of this value.
   /// @throws std::domain_error if this value is zero.
   [[nodiscard]] Rational inv() const;
 
+  /// @param other The value to compare against.
+  /// @return true if the two values are equal.
   [[nodiscard]] bool operator==(const Rational& other) const;
+  /// @param other The value to compare against.
+  /// @return The ordering between this value and @p other.
   [[nodiscard]] std::strong_ordering operator<=>(const Rational& other) const;
 
+  /// @return The decimal string representation of this value (`"n"` if
+  ///         denominator() is 1, `"n/d"` otherwise).
   [[nodiscard]] std::string to_string() const;
 
   /// @return `numerator() / denominator()` rounded to the nearest `double`
