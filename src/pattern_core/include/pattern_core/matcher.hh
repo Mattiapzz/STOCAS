@@ -63,8 +63,10 @@
 /// Not yet implemented (left for a later pattern_core task):
 /// `SymbolAttribute::Antisymmetric`/`Linear` have no special matching
 /// behavior yet (a `Fun` with either is matched positionally, same as an
-/// unattributed one); conditional rules (guard predicates on matched
-/// wildcards).
+/// unattributed one). Conditional rules (guard predicates on matched
+/// wildcards) *are* implemented - see `Rule::guard` in rewrite.hh, exposed
+/// to Python via `pattern_core_replace_all_guarded()`/
+/// `pattern_core_replace_all_multiple_guarded()` in pattern_core_c_api.hh.
 namespace pattern_core {
 
 /// @brief Orders `symbol_table::Symbol`s by their table-internal id, so
