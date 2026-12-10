@@ -12,16 +12,16 @@ target_include_directories(
 target_compile_features(eval_core PUBLIC cxx_std_20)
 
 # atom_core (Atom/AtomView) and symbol_table (Symbol) both appear in
-# interpreter.hh's public API, so both are PUBLIC. poly_core is not linked
-# yet - M8-T1 compiles Atom only; MultivariatePolynomial compilation is a
-# documented, deferred follow-up task (see interpreter.hh's file comment),
-# not added as an unused dependency ahead of time.
+# interpreter.hh's public API, so both are PUBLIC. poly_core is PUBLIC too
+# (polynomial_compile.hh's compile() overload takes a
+# MultivariatePolynomial<RationalField> directly) - the M8-T1-deferred
+# follow-up task (see interpreter.hh's file comment) that adds it.
 #
 # project_options_strict: M8, mature per CLAUDE.md §10's module-by-module
 # rollout (see numerica_core/CMakeLists.txt's identical note).
 target_link_libraries(
   eval_core
-  PUBLIC stocas::atom_core stocas::symbol_table
+  PUBLIC stocas::atom_core stocas::symbol_table stocas::poly_core
   PRIVATE ${CMAKE_DL_LIBS} $<BUILD_INTERFACE:stocas::project_options_strict>
           $<BUILD_INTERFACE:stocas::sanitizers>)
 
