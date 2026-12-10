@@ -13,10 +13,13 @@ target_compile_features(calculus_core PUBLIC cxx_std_20)
 
 # atom_core (Atom/AtomView/AtomStore) and symbol_table (Symbol) both appear
 # in derivative.hh's public API, so both are PUBLIC.
+#
+# project_options_strict: M6, mature per CLAUDE.md §10's module-by-module
+# rollout (see numerica_core/CMakeLists.txt's identical note).
 target_link_libraries(
   calculus_core
   PUBLIC stocas::atom_core stocas::symbol_table
-  PRIVATE $<BUILD_INTERFACE:stocas::project_options> $<BUILD_INTERFACE:stocas::sanitizers>)
+  PRIVATE $<BUILD_INTERFACE:stocas::project_options_strict> $<BUILD_INTERFACE:stocas::sanitizers>)
 
 include(GNUInstallDirs)
 install(TARGETS calculus_core EXPORT calculus_coreTargets)

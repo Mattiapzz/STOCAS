@@ -14,10 +14,13 @@ target_compile_features(poly_core PUBLIC cxx_std_20)
 # algebra_core (Ring/Field concepts, ring-struct coefficient types),
 # symbol_table (variable identifiers), and atom_core (atom_conversion.hh's
 # public API exposes Atom/AtomView/AtomStore directly) are PUBLIC.
+#
+# project_options_strict: M4, mature per CLAUDE.md §10's module-by-module
+# rollout (see numerica_core/CMakeLists.txt's identical note).
 target_link_libraries(
   poly_core
   PUBLIC stocas::algebra_core stocas::symbol_table stocas::atom_core
-  PRIVATE $<BUILD_INTERFACE:stocas::project_options> $<BUILD_INTERFACE:stocas::sanitizers>)
+  PRIVATE $<BUILD_INTERFACE:stocas::project_options_strict> $<BUILD_INTERFACE:stocas::sanitizers>)
 
 include(GNUInstallDirs)
 install(TARGETS poly_core EXPORT poly_coreTargets)
