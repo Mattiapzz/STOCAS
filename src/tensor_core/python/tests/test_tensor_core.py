@@ -1,7 +1,13 @@
 from fractions import Fraction
 
 import pytest
-from tensor_core import Matrix, TensorCoreDomainError, TensorCoreInvalidArgumentError, TensorCoreOutOfRangeError
+from tensor_core import (
+    FiniteFieldMatrix,
+    Matrix,
+    TensorCoreDomainError,
+    TensorCoreInvalidArgumentError,
+    TensorCoreOutOfRangeError,
+)
 
 
 def test_create_zero_matrix() -> None:
@@ -91,3 +97,78 @@ def test_set_zero_denominator_raises_invalid_argument() -> None:
     m = Matrix(1, 1)
     with pytest.raises(TensorCoreInvalidArgumentError):
         m.set(0, 0, (1, 0))
+
+
+def test_ff_matrix_create_and_shape() -> None:
+    m = FiniteFieldMatrix(7, 2, 3)
+    assert m.num_rows == 2
+    assert m.num_cols == 3
+    assert m.get(0, 0) == 0
+
+
+def test_ff_matrix_set_reduces_mod_modulus() -> None:
+    m = FiniteFieldMatrix(7, 1, 1)
+    m.set(0, 0, 16)  # 16 mod 7 == 2
+    assert m.get(0, 0) == 2
+
+
+def test_ff_matrix_rank() -> None:
+    identity_like = FiniteFieldMatrix(7, 2, 2)
+    identity_like.set(0, 0, 1)
+    identity_like.set(1, 1, 1)
+    assert identity_like.rank() == 2
+
+    singular = FiniteFieldMatrix(7, 2, 2)
+    singular.set(0, 0, 1)
+    singular.set(0, 1, 2)
+    singular.set(1, 0, 2)
+    singular.set(1, 1, 4)
+    assert singular.rank() == 1
+
+
+def test_ff_matrix_solve_matches_the_same_system_over_q() -> None:
+    # Same system as test_solve_linear_system, over Z/7Z instead of Q - the
+    # (small, positive) solution is identical either way.
+    coefficients = FiniteFieldMatrix(7, 2, 2)
+    coefficients.set(0, 0, 2)
+    coefficients.set(0, 1, 1)
+    coefficients.set(1, 0, 1)
+    coefficients.set(1, 1, 1)
+
+    rhs = FiniteFieldMatrix(7, 2, 1)
+    rhs.set(0, 0, 5)
+    rhs.set(1, 0, 3)
+
+    solution = coefficients.solve(rhs)
+    assert solution.get(0, 0) == 2
+    assert solution.get(1, 0) == 1
+
+
+def test_ff_matrix_solve_singular_raises_domain_error() -> None:
+    coefficients = FiniteFieldMatrix(7, 2, 2)
+    coefficients.set(0, 0, 1)
+    coefficients.set(0, 1, 2)
+    coefficients.set(1, 0, 2)
+    coefficients.set(1, 1, 4)
+
+    rhs = FiniteFieldMatrix(7, 2, 1)
+    rhs.set(0, 0, 1)
+    rhs.set(1, 0, 1)
+
+    with pytest.raises(TensorCoreDomainError):
+        coefficients.solve(rhs)
+
+
+def test_ff_matrix_solve_rejects_mismatched_modulus() -> None:
+    coefficients = FiniteFieldMatrix(7, 1, 1)
+    coefficients.set(0, 0, 1)
+    rhs = FiniteFieldMatrix(11, 1, 1)
+    rhs.set(0, 0, 1)
+    with pytest.raises(TensorCoreInvalidArgumentError):
+        coefficients.solve(rhs)
+
+
+def test_ff_matrix_out_of_range_raises() -> None:
+    m = FiniteFieldMatrix(7, 2, 2)
+    with pytest.raises(TensorCoreOutOfRangeError):
+        m.get(5, 0)

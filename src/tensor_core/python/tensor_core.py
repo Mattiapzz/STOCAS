@@ -83,6 +83,49 @@ _lib.tensor_core_matrix_solve.argtypes = [
 ]
 _lib.tensor_core_matrix_solve.restype = ctypes.c_int
 
+_lib.tensor_core_ff_matrix_create.argtypes = [
+    ctypes.c_uint64,
+    ctypes.c_size_t,
+    ctypes.c_size_t,
+    ctypes.POINTER(ctypes.c_void_p),
+]
+_lib.tensor_core_ff_matrix_create.restype = ctypes.c_int
+
+_lib.tensor_core_ff_matrix_free.argtypes = [ctypes.c_void_p]
+_lib.tensor_core_ff_matrix_free.restype = None
+
+_lib.tensor_core_ff_matrix_num_rows.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_size_t)]
+_lib.tensor_core_ff_matrix_num_rows.restype = ctypes.c_int
+
+_lib.tensor_core_ff_matrix_num_cols.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_size_t)]
+_lib.tensor_core_ff_matrix_num_cols.restype = ctypes.c_int
+
+_lib.tensor_core_ff_matrix_set.argtypes = [
+    ctypes.c_void_p,
+    ctypes.c_size_t,
+    ctypes.c_size_t,
+    ctypes.c_uint64,
+]
+_lib.tensor_core_ff_matrix_set.restype = ctypes.c_int
+
+_lib.tensor_core_ff_matrix_get.argtypes = [
+    ctypes.c_void_p,
+    ctypes.c_size_t,
+    ctypes.c_size_t,
+    ctypes.POINTER(ctypes.c_uint64),
+]
+_lib.tensor_core_ff_matrix_get.restype = ctypes.c_int
+
+_lib.tensor_core_ff_matrix_rank.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_size_t)]
+_lib.tensor_core_ff_matrix_rank.restype = ctypes.c_int
+
+_lib.tensor_core_ff_matrix_solve.argtypes = [
+    ctypes.c_void_p,
+    ctypes.c_void_p,
+    ctypes.POINTER(ctypes.c_void_p),
+]
+_lib.tensor_core_ff_matrix_solve.restype = ctypes.c_int
+
 _GET_BUFFER_SIZE = 256
 
 
@@ -182,3 +225,66 @@ class Matrix:
         out_handle = ctypes.c_void_p()
         _check(_lib.tensor_core_matrix_solve(self._handle, rhs._handle, ctypes.byref(out_handle)))
         return Matrix(0, 0, _handle=out_handle)
+
+
+class FiniteFieldMatrix:
+    """A dense matrix over Z/modulus Z (exact modular arithmetic), backed by
+    a `TensorCoreFiniteFieldMatrix*` handle owned by this object.
+
+    Unlike `Matrix` (over Q), entries are plain `int` residues - no
+    numerator/denominator, nothing to read back as a string, since every
+    value is already bounded to `[0, modulus)`.
+    """
+
+    def __init__(
+        self, modulus: int, rows: int, cols: int, _handle: ctypes.c_void_p | None = None
+    ) -> None:
+        self.modulus = modulus
+        if _handle is not None:
+            self._handle = _handle
+            return
+        handle = ctypes.c_void_p()
+        _check(_lib.tensor_core_ff_matrix_create(modulus, rows, cols, ctypes.byref(handle)))
+        self._handle = handle
+
+    def __del__(self) -> None:
+        handle = getattr(self, "_handle", None)
+        if handle is not None:
+            _lib.tensor_core_ff_matrix_free(handle)
+
+    @property
+    def num_rows(self) -> int:
+        out = ctypes.c_size_t()
+        _check(_lib.tensor_core_ff_matrix_num_rows(self._handle, ctypes.byref(out)))
+        return out.value
+
+    @property
+    def num_cols(self) -> int:
+        out = ctypes.c_size_t()
+        _check(_lib.tensor_core_ff_matrix_num_cols(self._handle, ctypes.byref(out)))
+        return out.value
+
+    def set(self, row: int, col: int, value: int) -> None:
+        """Sets the entry at (row, col) to `value` mod this matrix's modulus."""
+        _check(_lib.tensor_core_ff_matrix_set(self._handle, row, col, value % self.modulus))
+
+    def get(self, row: int, col: int) -> int:
+        """Returns the entry at (row, col), already reduced mod this
+        matrix's modulus."""
+        out = ctypes.c_uint64()
+        _check(_lib.tensor_core_ff_matrix_get(self._handle, row, col, ctypes.byref(out)))
+        return out.value
+
+    def rank(self) -> int:
+        out = ctypes.c_size_t()
+        _check(_lib.tensor_core_ff_matrix_rank(self._handle, ctypes.byref(out)))
+        return out.value
+
+    def solve(self, rhs: "FiniteFieldMatrix") -> "FiniteFieldMatrix":
+        """Solves `self * x = rhs` for a square coefficient matrix.
+        `rhs` must share this matrix's modulus."""
+        out_handle = ctypes.c_void_p()
+        _check(
+            _lib.tensor_core_ff_matrix_solve(self._handle, rhs._handle, ctypes.byref(out_handle))
+        )
+        return FiniteFieldMatrix(self.modulus, 0, 0, _handle=out_handle)
