@@ -44,14 +44,18 @@ for _name in ("add", "sub", "mul", "div"):
     _fn.argtypes = [_CAtom, _CAtom, *_VARIABLES_ARGTYPES, ctypes.POINTER(_CAtom)]
     _fn.restype = ctypes.c_int
 
+_lib.poly_core_gcd.argtypes = [_CAtom, _CAtom, *_VARIABLES_ARGTYPES, ctypes.POINTER(_CAtom)]
+_lib.poly_core_gcd.restype = ctypes.c_int
+
 
 class PolyCoreError(RuntimeError):
     """Base class for all poly_core C API errors."""
 
 
 class PolyCoreInvalidArgumentError(PolyCoreError):
-    """A Fun node, an unlisted variable, a non-integer Pow exponent, or
-    operands from different AtomStores."""
+    """A Fun node, an unlisted variable, a non-integer Pow exponent,
+    operands from different AtomStores, or (gcd() only) an input with a
+    nontrivial denominator as a rational function."""
 
 
 class PolyCoreDomainError(PolyCoreError):
@@ -115,3 +119,14 @@ def rational_mul(lhs: Atom, rhs: Atom, variables_namespace: str, variable_names:
 def rational_div(lhs: Atom, rhs: Atom, variables_namespace: str, variable_names: List[str]) -> Atom:
     """`lhs / rhs`, as rational polynomials over `variable_names`."""
     return _binary_op(_lib.poly_core_rational_div, lhs, rhs, variables_namespace, variable_names)
+
+
+def gcd(lhs: Atom, rhs: Atom, variables_namespace: str, variable_names: List[str]) -> Atom:
+    """The GCD of `lhs` and `rhs` as plain polynomials (not rational
+    functions) over `variable_names`, monic-normalized.
+
+    Raises `PolyCoreInvalidArgumentError` if either input has a nontrivial
+    denominator as a rational function (this only accepts plain
+    polynomials).
+    """
+    return _binary_op(_lib.poly_core_gcd, lhs, rhs, variables_namespace, variable_names)

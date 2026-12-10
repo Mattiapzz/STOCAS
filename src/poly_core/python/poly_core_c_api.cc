@@ -7,6 +7,7 @@
 #include <algebra_core/rings.hh>
 #include <atom_core/atom.hh>
 #include <poly_core/atom_conversion.hh>
+#include <poly_core/multivariate_gcd.hh>
 #include <poly_core/rational_polynomial.hh>
 #include <symbol_table/symbol.hh>
 
@@ -15,6 +16,7 @@ namespace {
 using atom_core::Atom;
 using atom_core::AtomStore;
 using atom_core::AtomView;
+using poly_core::RationalPoly;
 using poly_core::RationalPolynomial;
 
 template <typename Fn> PolyCoreStatus catch_all(Fn&& fn) {
@@ -170,5 +172,39 @@ PolyCoreStatus poly_core_rational_div(AtomCoreAtom lhs,
                    variable_count,
                    out_atom,
                    [](const RationalPolynomial& a, const RationalPolynomial& b) { return a / b; });
+}
+
+PolyCoreStatus poly_core_gcd(AtomCoreAtom lhs,
+                             AtomCoreAtom rhs,
+                             const char* variables_namespace,
+                             const char* const* variable_names,
+                             size_t variable_count,
+                             AtomCoreAtom* out_atom) {
+  if (variables_namespace == nullptr || out_atom == nullptr ||
+      (variable_names == nullptr && variable_count > 0)) {
+    return kPolyCoreErrorNullArgument;
+  }
+  return catch_all([&] {
+    if (lhs.store != rhs.store) {
+      throw std::invalid_argument("poly_core: lhs and rhs must belong to the same AtomStore");
+    }
+    AtomStore& store = unwrap_store(lhs);
+    const algebra_core::RationalField field;
+    const std::vector<symbol_table::Symbol> variables =
+        resolve_variables(variables_namespace, variable_names, variable_count);
+    const RationalPolynomial lhs_poly = to_rational_polynomial(lhs, field, variables);
+    const RationalPolynomial rhs_poly = to_rational_polynomial(rhs, field, variables);
+
+    const RationalPoly one = RationalPoly::constant(field, variables, numerica_core::Rational(1));
+    if (!(lhs_poly.denominator() == one) || !(rhs_poly.denominator() == one)) {
+      throw std::invalid_argument(
+          "poly_core_gcd: lhs and rhs must be plain polynomials (denominator 1), not general "
+          "rational functions");
+    }
+
+    const RationalPoly gcd =
+        poly_core::rational_multivariate_gcd(field, lhs_poly.numerator(), rhs_poly.numerator());
+    *out_atom = from_view(store, poly_core::polynomial_to_atom(gcd, store).view());
+  });
 }
 }

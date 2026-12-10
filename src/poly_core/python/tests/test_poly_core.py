@@ -3,6 +3,7 @@ from atom_core import AtomStore
 from poly_core import (
     PolyCoreDomainError,
     PolyCoreInvalidArgumentError,
+    gcd,
     rational_add,
     rational_div,
     rational_mul,
@@ -53,3 +54,20 @@ def test_function_call_rejected() -> None:
         expr = store.parse("sin(x)", "poly_core_py_tests4")
         with pytest.raises(PolyCoreInvalidArgumentError):
             simplify_rational(expr, "poly_core_py_tests4", ["x"])
+
+
+def test_gcd_of_two_polynomials_with_a_shared_factor() -> None:
+    with AtomStore() as store:
+        # (x+1)*(x+2) and (x+1)*(x+3) share the factor (x+1).
+        lhs = store.parse("(x + 1) * (x + 2)", "poly_core_py_tests5")
+        rhs = store.parse("(x + 1) * (x + 3)", "poly_core_py_tests5")
+        result = gcd(lhs, rhs, "poly_core_py_tests5", ["x"])
+        assert str(result) == "1 + x"
+
+
+def test_gcd_rejects_a_rational_function_input() -> None:
+    with AtomStore() as store:
+        lhs = store.parse("1/x", "poly_core_py_tests6")
+        rhs = store.parse("x", "poly_core_py_tests6")
+        with pytest.raises(PolyCoreInvalidArgumentError):
+            gcd(lhs, rhs, "poly_core_py_tests6", ["x"])
