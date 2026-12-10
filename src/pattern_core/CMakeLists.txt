@@ -32,3 +32,5 @@ install(
   FILE pattern_coreTargets.cmake
   NAMESPACE stocas::
   DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/pattern_core)
+
+add_subdirectory(python)

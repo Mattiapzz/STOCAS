@@ -83,6 +83,13 @@ public:
   ///         that hash-consing actually deduplicated two builder calls.
   [[nodiscard]] bool same_slot(const AtomView& other) const noexcept;
 
+  /// @return The raw arena index this view refers to, paired with
+  ///         `AtomStore::view_at()` for API boundaries that can only
+  ///         round-trip an atom as a lightweight (store, index) pair (e.g.
+  ///         the Python C API's atom handles) - NOT meaningful on its own
+  ///         without the originating store.
+  [[nodiscard]] std::uint32_t arena_index() const noexcept { return index_; }
+
 private:
   friend class AtomStore;
   friend class Atom;
@@ -184,6 +191,20 @@ public:
   /// @param view The view to recover an owning handle for.
   /// @return The owning `Atom` handle for @p view.
   [[nodiscard]] Atom as_atom(AtomView view) const noexcept;
+
+  /// @brief Recovers a view from a raw arena index - needed at API
+  /// boundaries (e.g. `eval_core`'s/the Python C API's atom handles) that
+  /// can only round-trip an atom as a lightweight (store, index) pair,
+  /// not hold a C++ `AtomView`/`Atom` object directly.
+  /// @param index An arena index, as previously obtained from
+  ///        `AtomView::structural_hash()`-independent means (e.g.
+  ///        `AtomView`'s own internal index, exposed to a caller that
+  ///        serialized it) - NOT validated to have come from *this*
+  ///        store beyond the bounds check below.
+  /// @throws std::out_of_range if @p index is not a valid node index in
+  ///         this store (`index >= node_count()`).
+  /// @return The view at @p index.
+  [[nodiscard]] AtomView view_at(std::uint32_t index) const;
 
 private:
   friend class AtomView;

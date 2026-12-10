@@ -24,3 +24,5 @@ install(
   FILE atom_coreTargets.cmake
   NAMESPACE stocas::
   DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/atom_core)
+
+add_subdirectory(python)
