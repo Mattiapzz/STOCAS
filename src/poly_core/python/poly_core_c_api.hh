@@ -25,9 +25,12 @@
 /// `poly_core_simplify_rational()` is thus a genuine "rational function
 /// simplifier" (combine fractions, cancel common factors); the four
 /// arithmetic functions combine two atoms as rational polynomials and
-/// convert the (reduced) result back. GCD/factorization/finite-field
-/// evaluation are not exposed - a documented, deliberate scope limit for
-/// this first poly_core binding task.
+/// convert the (reduced) result back. `poly_core_gcd()` exposes
+/// `rational_multivariate_gcd()` for plain polynomial inputs (a
+/// nontrivial-denominator rational function is rejected, not silently
+/// taken-the-numerator-of). Factorization/finite-field evaluation are
+/// still not exposed - a documented, deliberate scope limit for this
+/// first poly_core binding task.
 ///
 /// Every function's variable list is a single, shared namespace plus an
 /// array of bare names (`variables_namespace`/`variable_names`/
@@ -129,4 +132,27 @@ POLY_CORE_EXPORT PolyCoreStatus poly_core_rational_div(AtomCoreAtom lhs,
                                                        const char* const* variable_names,
                                                        size_t variable_count,
                                                        AtomCoreAtom* out_atom);
+
+/// @brief The GCD of @p lhs and @p rhs as plain polynomials (not rational
+/// functions) over the given variables, monic-normalized.
+/// @param lhs The first operand; its store is where @p out_atom is built.
+/// @param rhs The second operand; must belong to the same store as @p lhs.
+/// @param variables_namespace The namespace every variable belongs to.
+/// @param variable_names The variables, in order.
+/// @param variable_count Number of entries in @p variable_names.
+/// @param out_atom Receives the GCD on success.
+/// @return kPolyCoreOk on success, an error code otherwise.
+/// @throws (mapped to kPolyCoreErrorInvalidArgument) if @p lhs or @p rhs
+///         has a nontrivial denominator as a rational function (this
+///         function only accepts plain polynomials).
+/// @throws (mapped to kPolyCoreErrorUnknown) if no verified GCD could be
+///         computed (`std::runtime_error` - see
+///         `rational_multivariate_gcd()`'s own contract; extremely
+///         unlikely absent pathological coefficients).
+POLY_CORE_EXPORT PolyCoreStatus poly_core_gcd(AtomCoreAtom lhs,
+                                              AtomCoreAtom rhs,
+                                              const char* variables_namespace,
+                                              const char* const* variable_names,
+                                              size_t variable_count,
+                                              AtomCoreAtom* out_atom);
 }
