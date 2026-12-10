@@ -8,6 +8,25 @@ project(
 
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 
+# Every installed shared library (symbol_table always, per M2-T5's forced
+# SHARED exception; others too when BUILD_SHARED_LIBS=ON) must be able to
+# find its sibling stocas shared libraries at runtime without an external
+# LD_LIBRARY_PATH/DYLD_LIBRARY_PATH - by default CMake strips a library's
+# build-tree RPATH down to empty at install time unless CMAKE_INSTALL_RPATH
+# says otherwise, so an installed libatom_core.so (say) had no way to find
+# libsymbol_table.so sitting right next to it. $ORIGIN (Linux)/@loader_path
+# (macOS) makes every .so look in its own install directory, where every
+# other stocas .so also lands (every module's install(TARGETS ...) uses the
+# same CMAKE_INSTALL_LIBDIR). Must be set before add_subdirectory(src) so
+# it's in scope when each module's targets are created. Found by M10-T3's
+# out-of-tree consumer CI job (ubuntu-latest, shared install): without
+# this, the consumer's executable loaded fine but failed at startup with
+# "libsymbol_table.so: cannot open shared object file" - exactly the kind
+# of "install()/export targets don't actually work downstream" gap that
+# job exists to catch.
+set(CMAKE_INSTALL_RPATH "$ORIGIN;@loader_path")
+set(CMAKE_INSTALL_RPATH_USE_LINK_PATH TRUE)
+
 include(ProjectOptions.cmake)
 include(Dependencies.cmake)
 
