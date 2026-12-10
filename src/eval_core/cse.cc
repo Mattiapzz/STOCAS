@@ -103,7 +103,9 @@ void compile_cse_node(AtomView node,
       for (std::size_t i = 1; i < count; ++i) {
         compile_cse_node(
             node.child(i), instructions, var_slots, visit_counts, cached_slots, next_slot);
-        instructions.push_back(Instruction{.op = op});
+        Instruction instr;
+        instr.op = op;
+        instructions.push_back(instr);
       }
       break;
     }
@@ -112,7 +114,9 @@ void compile_cse_node(AtomView node,
           node.child(0), instructions, var_slots, visit_counts, cached_slots, next_slot);
       compile_cse_node(
           node.child(1), instructions, var_slots, visit_counts, cached_slots, next_slot);
-      instructions.push_back(Instruction{.op = OpCode::Pow});
+      Instruction instr;
+      instr.op = OpCode::Pow;
+      instructions.push_back(instr);
       break;
     }
     case AtomTag::Fun: {
