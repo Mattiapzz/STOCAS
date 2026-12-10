@@ -3,7 +3,7 @@
 #include <string>
 
 /// @file
-/// @brief Placeholder module validating the standard src/<module> shape
+/// @brief Placeholder module validating the standard src/\<module\> shape
 /// (CLAUDE.md §1) before it is cloned for real modules.
 namespace hello_core {
 

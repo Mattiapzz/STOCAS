@@ -44,6 +44,8 @@ class Symbol {
 public:
   Symbol() = delete;
 
+  /// @param other The symbol to compare against.
+  /// @return true iff @p other refers to the same registered symbol.
   [[nodiscard]] bool operator==(const Symbol& other) const noexcept = default;
 
   /// @return The table-internal id backing this handle (stable for the
@@ -77,6 +79,10 @@ private:
 /// @param name The symbol's name within that namespace.
 /// @param attributes Symbol properties; order does not matter for
 ///        conflict detection.
+/// @param location The call site, captured for conflict-error messages;
+///        defaults to the caller's location and should not normally be
+///        passed explicitly.
+/// @return The interned handle for @p namespace_name + @p name.
 /// @throws std::logic_error if @p namespace_name + @p name was already
 ///         registered with a different attribute set.
 [[nodiscard]] Symbol get_symbol(std::string_view namespace_name,
@@ -84,10 +90,12 @@ private:
                                 std::span<const SymbolAttribute> attributes = {},
                                 std::source_location location = std::source_location::current());
 
+/// @param symbol The symbol to query.
 /// @return The fully-qualified `"namespace::name"` string a symbol was
 ///         registered under.
 [[nodiscard]] std::string symbol_name(Symbol symbol);
 
+/// @param symbol The symbol to query.
 /// @return The attribute set @p symbol was registered with (empty if none
 ///         were given to get_symbol()).
 [[nodiscard]] std::vector<SymbolAttribute> symbol_attributes(Symbol symbol);

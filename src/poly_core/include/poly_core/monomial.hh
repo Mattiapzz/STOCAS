@@ -28,6 +28,8 @@ public:
   /// @return The number of variables this monomial is defined over.
   [[nodiscard]] std::size_t num_vars() const noexcept { return exponents_.size(); }
 
+  /// @param index Position of the variable to query, in variable-list order.
+  /// @return The exponent of the variable at @p index.
   /// @throws std::out_of_range if @p index >= num_vars().
   [[nodiscard]] Exponent exponent(std::size_t index) const { return exponents_.at(index); }
 
@@ -37,18 +39,27 @@ public:
   /// @return true iff every exponent is zero.
   [[nodiscard]] bool is_one() const noexcept;
 
+  /// @brief Elementwise equality of exponent vectors.
+  /// @param other The monomial to compare against.
+  /// @return true iff `*this` and @p other have the same num_vars() and
+  ///         identical exponents at every position.
   [[nodiscard]] bool operator==(const Monomial& other) const = default;
 
   /// @brief Lexicographic order over exponent vectors (first variable is
   /// the most significant), the ordering `MultivariatePolynomial<R>` sorts
   /// its terms by (descending, so leading term is index 0).
+  /// @param other The monomial to compare against.
+  /// @return The lexicographic ordering of `*this` relative to @p other.
   /// @throws std::invalid_argument if @p other has a different num_vars().
   [[nodiscard]] std::strong_ordering operator<=>(const Monomial& other) const;
 
   /// @brief Elementwise-sums exponents (monomial multiplication).
+  /// @param other The monomial to multiply by.
+  /// @return The product monomial.
   /// @throws std::invalid_argument if @p other has a different num_vars().
   [[nodiscard]] Monomial operator*(const Monomial& other) const;
 
+  /// @param other The monomial to test divisibility against.
   /// @return true iff every exponent of `*this` is <= the corresponding
   ///         exponent of @p other (i.e. `*this` divides @p other).
   /// @throws std::invalid_argument if @p other has a different num_vars().
@@ -56,6 +67,8 @@ public:
 
   /// @brief Elementwise-subtracts exponents: `*this / other` is the
   /// quotient monomial such that `other * (*this / other) == *this`.
+  /// @param other The monomial to divide by.
+  /// @return The quotient monomial.
   /// @throws std::invalid_argument if @p other has a different num_vars(),
   ///         or if @p other does not divide `*this` (see divides()).
   [[nodiscard]] Monomial operator/(const Monomial& other) const;

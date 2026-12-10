@@ -118,6 +118,11 @@ finite_field_multivariate_gcd(const Field& field,
 
 namespace detail {
 
+/// @param field The base field.
+/// @param index How many times to add the field's `one()` to itself.
+/// @return The field element reached by adding `field.one()` to `field.zero()`
+///         @p index times - a characteristic-aware way to enumerate distinct
+///         evaluation points.
 template <typename Field>
 [[nodiscard]] typename Field::Element field_element_from_index(const Field& field,
                                                                std::size_t index) {
@@ -129,6 +134,9 @@ template <typename Field>
   return result;
 }
 
+/// @param field The base field.
+/// @param poly The polynomial to normalize.
+/// @return @p poly scaled so its leading coefficient is 1 (unchanged if @p poly is zero).
 template <typename Field>
 [[nodiscard]] MultivariatePolynomial<Field> monic_normalize(const Field& field,
                                                             MultivariatePolynomial<Field> poly) {
@@ -145,6 +153,12 @@ template <typename Field>
 // polynomials (each already over the full `variables` list, per
 // MultivariatePolynomial<R>::evaluate()'s "keep the variable list, freeze
 // the exponent at 0" convention) taken at `points`.
+/// @param field The base field.
+/// @param variable_index The variable being reconstructed.
+/// @param variables The full variable list.
+/// @param points The evaluation points `variable_index` was sampled at.
+/// @param samples The corresponding sample polynomials, one per point.
+/// @return The interpolated polynomial over @p variables.
 template <typename Field>
 [[nodiscard]] MultivariatePolynomial<Field>
 lagrange_interpolate(const Field& field,
@@ -182,6 +196,11 @@ lagrange_interpolate(const Field& field,
 // polynomial over a variable list with `var_index` already removed back
 // into `full_variables` (inserting `var_index` at that position with
 // exponent 0 everywhere - same padded convention as evaluate()).
+/// @param field The base field.
+/// @param reduced_poly The polynomial over `full_variables` minus @p var_index.
+/// @param var_index The position @p var_index occupies in @p full_variables.
+/// @param full_variables The full variable list to lift @p reduced_poly into.
+/// @return @p reduced_poly re-expressed over @p full_variables.
 template <typename Field>
 [[nodiscard]] MultivariatePolynomial<Field>
 insert_missing_variable(const Field& field,
@@ -215,6 +234,10 @@ insert_missing_variable(const Field& field,
 // This preprocessing step is what makes the leading-coefficient-prediction
 // technique in gcd_eliminate() exact rather than merely an upper bound -
 // see this file's header comment.
+/// @param field The base field.
+/// @param poly The polynomial to take the content of.
+/// @param var_index The variable to compute the content with respect to.
+/// @return The content of @p poly w.r.t. @p var_index (monic-normalized).
 // @throws (propagated) if `poly` is zero - callers only call this on
 //         already-confirmed-nonzero inputs.
 template <typename Field>
@@ -265,14 +288,14 @@ content_in(const Field& field, const MultivariatePolynomial<Field>& poly, std::s
   return monic_normalize(field, result);
 }
 
-// Maximum number of evaluation-point-set retries gcd_eliminate() attempts
-// per variable elimination before giving up (see the "unlucky evaluation
-// point" note above lagrange_interpolate()).
+/// @brief Maximum number of evaluation-point-set retries gcd_eliminate()
+/// attempts per variable elimination before giving up (see the "unlucky
+/// evaluation point" note above lagrange_interpolate()).
 inline constexpr std::size_t kMaxEliminationAttempts = 8;
 
-// Maximum number of top-level retries finite_field_multivariate_gcd()
-// attempts (each with a differently-shifted point_seed) when its final
-// divides-both-inputs verification fails - see that function's body.
+/// @brief Maximum number of top-level retries finite_field_multivariate_gcd()
+/// attempts (each with a differently-shifted point_seed) when its final
+/// divides-both-inputs verification fails - see that function's body.
 inline constexpr std::size_t kMaxTopLevelAttempts = 5;
 
 // Internal marker: the predetermined expected leading coefficient (see
@@ -304,6 +327,20 @@ struct UnluckyPoint {};
 // mismatch means the point set was unlucky; retry with a shifted offset.
 // `point_seed` lets nested eliminations (and repeated attempts) draw from
 // disjoint point ranges rather than all starting from 0.
+/// @param field The base field.
+/// @param a The first primitive-part polynomial.
+/// @param b The second primitive-part polynomial.
+/// @param expected_leading_coeff The predetermined target for the result's
+///        leading coefficient in @p main_var_index.
+/// @param main_var_index The variable the GCD is computed univariately over.
+/// @param other_var_indices The variables still to be eliminated.
+/// @param pos Index into @p other_var_indices of the next variable to eliminate.
+/// @param degree_bounds Per-variable upper bounds on the GCD's degree.
+/// @param point_seed Offset into the evaluation-point sequence (lets nested
+///        eliminations/retries draw from disjoint ranges).
+/// @return The eliminated/interpolated GCD candidate.
+/// @throws std::domain_error if no lucky evaluation point set is found
+///         within kMaxEliminationAttempts.
 template <typename Field>
 [[nodiscard]] MultivariatePolynomial<Field>
 gcd_eliminate(const Field& field,
@@ -390,6 +427,10 @@ gcd_eliminate(const Field& field,
 /// interpolation, normalized to be monic (leading coefficient 1, w.r.t.
 /// `Monomial`'s lexicographic order) - the canonical "gcd up to units"
 /// representative.
+/// @param field The base field.
+/// @param a The first polynomial.
+/// @param b The second polynomial.
+/// @return The monic GCD of @p a and @p b.
 /// @throws std::invalid_argument if @p a and @p b don't share the same
 ///         variable list.
 template <typename Field>
@@ -514,6 +555,9 @@ inline constexpr std::array<std::uint64_t, 2> kMultivariateGcdPrimes = {
 
 namespace detail {
 
+/// @param value The value to reduce.
+/// @param modulus The modulus.
+/// @return `value mod modulus`, normalized to lie in `[0, modulus)`.
 [[nodiscard]] inline numerica_core::BigInt canonical_residue(const numerica_core::BigInt& value,
                                                              const numerica_core::BigInt& modulus) {
   numerica_core::BigInt residue = value % modulus;
@@ -527,10 +571,15 @@ namespace detail {
 // type (only to_string()/arithmetic); this is the only public-API way to
 // extract a value already known to be small (< 2^63, guaranteed for every
 // residue mod one of kMultivariateGcdPrimes).
+/// @param value The value to convert, already known to fit in a std::uint64_t.
+/// @return @p value as a std::uint64_t.
 [[nodiscard]] inline std::uint64_t bigint_to_u64(const numerica_core::BigInt& value) {
   return std::stoull(value.to_string());
 }
 
+/// @param value The rational value to reduce.
+/// @param prime The modulus.
+/// @return @p value reduced mod @p prime.
 /// @throws std::domain_error if @p value's denominator is `== 0 (mod prime)`
 ///         - an unlucky prime for this value, signaling the caller to retry.
 [[nodiscard]] inline numerica_core::FiniteField<std::uint64_t>
@@ -547,6 +596,10 @@ reduce_rational_mod(const numerica_core::Rational& value, std::uint64_t prime) {
   return numerator_ff * denominator_ff.inv();
 }
 
+/// @param poly The rational polynomial to reduce.
+/// @param field_ring The finite field ring to reduce into.
+/// @param prime The modulus.
+/// @return @p poly with every coefficient reduced mod @p prime.
 [[nodiscard]] inline MultivariatePolynomial<algebra_core::FiniteFieldRing<std::uint64_t>>
 reduce_polynomial_mod(const MultivariatePolynomial<algebra_core::RationalField>& poly,
                       const algebra_core::FiniteFieldRing<std::uint64_t>& field_ring,
@@ -563,6 +616,9 @@ reduce_polynomial_mod(const MultivariatePolynomial<algebra_core::RationalField>&
   return result;
 }
 
+/// @param poly The finite-field polynomial to lift back to ℚ.
+/// @param rationals The rational field.
+/// @param prime The modulus @p poly was reduced mod.
 /// @return std::nullopt if any coefficient fails to reconstruct within
 ///         Rational::reconstruct()'s default bound.
 [[nodiscard]] inline std::optional<MultivariatePolynomial<algebra_core::RationalField>>
@@ -593,6 +649,10 @@ reconstruct_polynomial(
 /// result by exact multivariate division before returning it - retrying
 /// with the next prime in kMultivariateGcdPrimes on any failure (unlucky
 /// prime, failed reconstruction, or a failed division check).
+/// @param rationals The rational field.
+/// @param a The first polynomial.
+/// @param b The second polynomial.
+/// @return The monic GCD of @p a and @p b, over ℚ.
 /// @throws std::invalid_argument if @p a and @p b don't share the same
 ///         variable list.
 /// @throws std::runtime_error if every prime in kMultivariateGcdPrimes

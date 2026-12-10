@@ -16,8 +16,11 @@ namespace algebra_core {
 
 /// @brief Bezout coefficients and gcd: `x*a + y*b == gcd`.
 template <typename R> struct ExtendedGcdResult {
+  /// @brief A gcd of the two inputs (up to units/associates).
   typename R::Element gcd;
+  /// @brief The Bezout coefficient for the first input.
   typename R::Element x;
+  /// @brief The Bezout coefficient for the second input.
   typename R::Element y;
 };
 
@@ -30,6 +33,10 @@ template <typename R> struct ExtendedGcdResult {
 /// canonical form (e.g. non-negative for IntegerRing) should normalize the
 /// result themselves; this algorithm only guarantees the domain-agnostic
 /// property that the result divides both @p a and @p b.
+/// @param ring The Euclidean domain to compute over.
+/// @param a The first value.
+/// @param b The second value.
+/// @return A gcd of @p a and @p b (up to units/associates - see above).
 template <typename R>
   requires EuclideanDomain<R>
 [[nodiscard]] typename R::Element gcd(const R& ring, typename R::Element a, typename R::Element b) {
@@ -42,6 +49,9 @@ template <typename R>
 }
 
 /// @brief Extended Euclidean algorithm, generic over any EuclideanDomain.
+/// @param ring The Euclidean domain to compute over.
+/// @param a The first value.
+/// @param b The second value.
 /// @return `{gcd, x, y}` such that `ring.add(ring.mul(x, a), ring.mul(y, b))
 ///         == gcd`.
 template <typename R>
@@ -69,6 +79,8 @@ extended_gcd(const R& ring, typename R::Element a, typename R::Element b) {
 /// `Matrix<R>` (not yet implemented - this operates directly on a plain
 /// row-major `std::vector<std::vector<Element>>` so the algorithm can be
 /// written and tested now, ahead of the Matrix type).
+/// @param field The field to compute over.
+/// @param matrix The row-major matrix to reduce in place.
 template <typename R>
   requires Field<R>
 void row_reduce(const R& field, std::vector<std::vector<typename R::Element>>& matrix) {

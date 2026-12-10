@@ -34,26 +34,37 @@
 /// factorization - both are later M4-T3 work per the roadmap.
 namespace poly_core {
 
+/// @brief The finite field Z/`prime`Z this file's factorization routines are
+/// specialized to (std::uint64_t modulus).
 using FiniteFieldRing64 = algebra_core::FiniteFieldRing<std::uint64_t>;
+/// @brief An element of FiniteFieldRing64.
 using FiniteFieldElement64 = numerica_core::FiniteField<std::uint64_t>;
+/// @brief A polynomial over FiniteFieldRing64.
 using FiniteFieldPoly = MultivariatePolynomial<FiniteFieldRing64>;
 
 /// @brief One irreducible factor and its multiplicity in the original
 /// polynomial.
 struct FactorTerm {
+  /// @brief The irreducible factor (monic).
   FiniteFieldPoly factor; // monic, irreducible
+  /// @brief This factor's multiplicity in the original polynomial.
   unsigned multiplicity;
 };
 
 /// @brief A full factorization: `f == leading_coefficient *
 /// product(term.factor ^ term.multiplicity for term in factors)`.
 struct Factorization {
+  /// @brief The original polynomial's leading coefficient.
   FiniteFieldElement64 leading_coefficient;
+  /// @brief The irreducible factors with their multiplicities.
   std::vector<FactorTerm> factors;
 };
 
 namespace detail {
 
+/// @param field The base field.
+/// @param f The polynomial to differentiate.
+/// @return The formal derivative of @p f with respect to its sole variable.
 [[nodiscard]] inline FiniteFieldPoly univariate_derivative(const FiniteFieldRing64& field,
                                                            const FiniteFieldPoly& f) {
   FiniteFieldPoly result(field, f.variables());
@@ -76,6 +87,9 @@ namespace detail {
   return result;
 }
 
+/// @param field The base field.
+/// @param f The polynomial to normalize.
+/// @return @p f scaled so its leading coefficient is 1 (unchanged if @p f is zero).
 [[nodiscard]] inline FiniteFieldPoly monic_normalize(const FiniteFieldRing64& field,
                                                      FiniteFieldPoly f) {
   if (f.is_zero()) {
@@ -86,6 +100,9 @@ namespace detail {
   return f * scale;
 }
 
+/// @param base The base.
+/// @param exponent The exponent.
+/// @return `base^exponent`, computed by repeated squaring.
 [[nodiscard]] inline numerica_core::BigInt bigint_pow(numerica_core::BigInt base,
                                                       std::uint64_t exponent) {
   numerica_core::BigInt result(1);
@@ -101,6 +118,11 @@ namespace detail {
 
 // Computes base^exponent mod modulus for a BigInt exponent (needed since
 // p^d overflows uint64_t for realistic p, d).
+/// @param field The base field.
+/// @param base The base polynomial.
+/// @param exponent The exponent.
+/// @param modulus The polynomial modulus.
+/// @return `base^exponent mod modulus`.
 [[nodiscard]] inline FiniteFieldPoly poly_powmod(const FiniteFieldRing64& field,
                                                  FiniteFieldPoly base,
                                                  numerica_core::BigInt exponent,
@@ -124,6 +146,9 @@ namespace detail {
 /// irreducible factors of @p f_monic with multiplicity exactly `i`).
 /// Assumes no multiplicity is a multiple of the field's characteristic
 /// (true in practice for any realistic test/caller-chosen prime).
+/// @param field The base field.
+/// @param f_monic The monic polynomial to decompose.
+/// @return Pairs `(a_i, i)` for each multiplicity `i` present in @p f_monic.
 [[nodiscard]] inline std::vector<std::pair<FiniteFieldPoly, unsigned>>
 squarefree_decomposition(const FiniteFieldRing64& field, const FiniteFieldPoly& f_monic) {
   std::vector<std::pair<FiniteFieldPoly, unsigned>> result;
@@ -150,6 +175,10 @@ squarefree_decomposition(const FiniteFieldRing64& field, const FiniteFieldPoly& 
 /// @brief Groups the irreducible factors of a monic squarefree @p f by
 /// degree: `f == product(group for (degree, group) in result)`, `group`
 /// being the product of all degree-`d` irreducible factors of @p f.
+/// @param field The base field.
+/// @param prime The field's modulus.
+/// @param f The monic squarefree polynomial to split.
+/// @return Pairs `(degree, group)`, one per distinct factor degree present.
 [[nodiscard]] inline std::vector<std::pair<unsigned, FiniteFieldPoly>>
 distinct_degree_split(const FiniteFieldRing64& field, std::uint64_t prime, FiniteFieldPoly f) {
   std::vector<std::pair<unsigned, FiniteFieldPoly>> result;
@@ -177,11 +206,19 @@ distinct_degree_split(const FiniteFieldRing64& field, std::uint64_t prime, Finit
   return result;
 }
 
+/// @brief Maximum random tries per subgroup before equal_degree_split()
+/// gives up and throws.
 inline constexpr std::size_t kMaxSplitAttempts = 200;
 
 /// @brief Cantor-Zassenhaus randomized splitting: splits @p f (a product of
 /// degree-@p d irreducible factors) into its individual monic irreducible
 /// factors.
+/// @param field The base field.
+/// @param prime The field's modulus (must be odd).
+/// @param f The polynomial to split, a product of degree-@p d irreducibles.
+/// @param d The common degree of @p f's irreducible factors.
+/// @param rng The random number generator driving the splitting search.
+/// @return The individual monic irreducible factors of @p f.
 /// @throws std::invalid_argument if @p prime == 2 (even characteristic
 ///         needs a different splitting step, not implemented here).
 /// @throws std::runtime_error if no splitting polynomial is found within
@@ -256,6 +293,11 @@ inline constexpr std::size_t kMaxSplitAttempts = 200;
   return result;
 }
 
+/// @param field The base field.
+/// @param prime The field's modulus (must be odd).
+/// @param f The squarefree polynomial to factor.
+/// @param rng The random number generator driving equal_degree_split()'s search.
+/// @return The individual monic irreducible factors of @p f.
 [[nodiscard]] inline std::vector<FiniteFieldPoly> factor_squarefree(const FiniteFieldRing64& field,
                                                                     std::uint64_t prime,
                                                                     FiniteFieldPoly f,
@@ -274,11 +316,14 @@ inline constexpr std::size_t kMaxSplitAttempts = 200;
 /// @brief Factors @p f over the finite field Z/`prime`Z: `f ==
 /// leading_coefficient * product(factor^multiplicity)`, each `factor`
 /// monic and irreducible.
+/// @param field The base field.
 /// @param prime The field's modulus. Must be an odd prime (not checked for
 ///        primality - the caller's responsibility, same as
 ///        FiniteFieldRing's own constructor).
+/// @param f The polynomial to factor.
 /// @param rng_seed Seeds the Cantor-Zassenhaus random search
 ///        (deterministic/reproducible for a given seed).
+/// @return The full factorization of @p f.
 /// @throws std::invalid_argument if @p f is not univariate, is zero, or if
 ///         @p prime == 2.
 [[nodiscard]] inline Factorization factor_univariate_finite_field(const FiniteFieldRing64& field,

@@ -28,6 +28,7 @@ enum class WildcardKind { Single, AtLeastOne, AnyCount };
 ///         `std::nullopt`.
 [[nodiscard]] std::optional<WildcardKind> wildcard_kind(symbol_table::Symbol symbol);
 
+/// @param symbol The symbol to check.
 /// @return true iff @p symbol is a wildcard of any kind (equivalent to
 ///         `wildcard_kind(symbol).has_value()`).
 [[nodiscard]] bool is_wildcard(symbol_table::Symbol symbol);

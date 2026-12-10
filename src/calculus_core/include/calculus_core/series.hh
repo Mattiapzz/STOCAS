@@ -57,6 +57,10 @@ namespace calculus_core {
 /// with coefficients in `F` (see `taylor_series()`).
 template <numerica_core::TrigDualScalar F, std::size_t Order> class Series {
 public:
+  /// @param point The expansion point.
+  /// @param coefficients The `Order + 1` Taylor coefficients, in ascending
+  ///        power order (`coefficients[k]` is the coefficient of
+  ///        `(x - point)^k`).
   Series(F point, std::array<F, Order + 1> coefficients)
     : point_(std::move(point)), coefficients_(std::move(coefficients)) {}
 
@@ -65,6 +69,7 @@ public:
   ///         `O((x - point())^(Order + 1))`).
   [[nodiscard]] static constexpr std::size_t order() noexcept { return Order; }
 
+  /// @return The expansion point.
   [[nodiscard]] const F& point() const noexcept { return point_; }
 
   /// @param k Which coefficient, `0 <= k <= order()`.
@@ -73,6 +78,8 @@ public:
 
   /// @brief Evaluates the truncated series `sum_k coefficient(k) * (x -
   /// point())^k` at @p x, via Horner's method.
+  /// @param x The point to evaluate the series at.
+  /// @return The series value at @p x.
   [[nodiscard]] F evaluate(const F& x) const {
     const F delta = x - point_;
     F result = coefficients_[Order];
@@ -89,10 +96,13 @@ private:
 
 namespace detail {
 
-// Exact integer power via repeated squaring - unlike exp(exponent *
-// log(base)), this is correct even when base's constant term is 0 (e.g.
-// x^2 expanded around x=0). Negative exponents go through
-// HyperDual::operator/ (still pole-checked - see hyper_dual.hh).
+/// @brief Exact integer power via repeated squaring - unlike
+/// exp(exponent * log(base)), this is correct even when base's constant
+/// term is 0 (e.g. x^2 expanded around x=0). Negative exponents go through
+/// HyperDual::operator/ (still pole-checked - see hyper_dual.hh).
+/// @param base The base.
+/// @param exponent The (possibly negative) integer exponent.
+/// @return `base^exponent`.
 template <numerica_core::TrigDualScalar F, std::size_t Order>
 [[nodiscard]] numerica_core::HyperDual<F, Order>
 integer_power(const numerica_core::HyperDual<F, Order>& base, numerica_core::BigInt exponent) {
@@ -112,6 +122,15 @@ integer_power(const numerica_core::HyperDual<F, Order>& base, numerica_core::Big
   return negative ? (HD::constant(F(1.0)) / result) : result;
 }
 
+/// @brief Recursively evaluates @p expr as a `HyperDual`, substituting
+/// @p variable_value for @p variable - the core of taylor_series().
+/// @param expr The expression to evaluate.
+/// @param variable The symbol being substituted.
+/// @param variable_value The `HyperDual` value substituted for @p variable.
+/// @return The evaluated `HyperDual`.
+/// @throws std::invalid_argument if @p expr contains a free variable other
+///         than @p variable, a `Fun` call to an unsupported function, or a
+///         `Fun` call with other than one argument.
 template <numerica_core::TrigDualScalar F, std::size_t Order>
 [[nodiscard]] numerica_core::HyperDual<F, Order>
 evaluate_hyper_dual(atom_core::AtomView expr,
@@ -197,6 +216,7 @@ evaluate_hyper_dual(atom_core::AtomView expr,
 /// @param expr The expression to expand.
 /// @param variable The symbol the expansion is taken with respect to.
 /// @param point The expansion point.
+/// @return The truncated Taylor series.
 /// @throws std::invalid_argument if @p expr contains a free variable other
 ///         than @p variable, a `Fun` call to an unsupported function, or a
 ///         `Fun` call with other than one argument.

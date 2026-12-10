@@ -98,6 +98,8 @@ public:
   }
 
   /// @brief Structural (entrywise) equality.
+  /// @param other The matrix to compare against.
+  /// @return true iff @p other has the same shape and entries.
   [[nodiscard]] bool operator==(const Matrix& other) const { return rows_ == other.rows_; }
 
   /// @param other The matrix to add.

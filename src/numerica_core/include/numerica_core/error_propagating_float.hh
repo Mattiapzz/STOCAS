@@ -40,28 +40,41 @@ concept FloatLike = requires(const F& a, const F& b) {
 template <FloatLike F> class ErrorPropagatingFloat {
 public:
   /// @brief Wraps @p value, treating it as exact to @p total_precision_bits.
+  /// @param value The underlying value.
+  /// @param total_precision_bits The number of bits @p value is treated as
+  ///        exact to.
   ErrorPropagatingFloat(F value, int total_precision_bits)
     : value_(std::move(value)), total_precision_bits_(total_precision_bits),
       precision_bits_(total_precision_bits) {}
 
+  /// @return The underlying value.
   [[nodiscard]] const F& value() const noexcept { return value_; }
 
   /// @return The number of bits still considered numerically valid (can be
   ///         as low as 0 after severe cancellation).
   [[nodiscard]] int precision_bits() const noexcept { return precision_bits_; }
 
+  /// @param other The right-hand operand.
+  /// @return The sum of this value and @p other; precision is the minimum
+  ///         of the two operands' remaining valid bits.
   [[nodiscard]] ErrorPropagatingFloat operator+(const ErrorPropagatingFloat& other) const {
     return ErrorPropagatingFloat(value_ + other.value_,
                                  total_precision_bits_,
                                  std::min(precision_bits_, other.precision_bits_));
   }
 
+  /// @param other The right-hand operand.
+  /// @return The product of this value and @p other; precision is the
+  ///         minimum of the two operands' remaining valid bits.
   [[nodiscard]] ErrorPropagatingFloat operator*(const ErrorPropagatingFloat& other) const {
     return ErrorPropagatingFloat(value_ * other.value_,
                                  total_precision_bits_,
                                  std::min(precision_bits_, other.precision_bits_));
   }
 
+  /// @param other The right-hand operand.
+  /// @return The quotient of this value and @p other; precision is the
+  ///         minimum of the two operands' remaining valid bits.
   [[nodiscard]] ErrorPropagatingFloat operator/(const ErrorPropagatingFloat& other) const {
     return ErrorPropagatingFloat(value_ / other.value_,
                                  total_precision_bits_,
@@ -71,6 +84,9 @@ public:
   /// @brief Subtraction, with cancellation-aware precision tracking: bits
   /// lost = log2(max(|a|, |b|) / |a - b|), clamped to
   /// [0, min(a.precision_bits, b.precision_bits)].
+  /// @param other The right-hand operand.
+  /// @return The difference of this value and @p other, with precision
+  ///         reduced to reflect any catastrophic cancellation.
   [[nodiscard]] ErrorPropagatingFloat operator-(const ErrorPropagatingFloat& other) const {
     const F result_value = value_ - other.value_;
     const double result_magnitude = std::abs(result_value.to_double());

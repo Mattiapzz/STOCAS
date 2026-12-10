@@ -26,6 +26,7 @@ namespace atom_core {
 /// @param store The arena new nodes are built in.
 /// @param namespace_name The symbol_table namespace identifiers resolve
 ///        into (see symbol_table::get_symbol).
+/// @return The parsed expression, built into @p store.
 /// @throws std::invalid_argument on any syntax error (unexpected token,
 ///         unbalanced parentheses, empty expression, trailing input, an
 ///         empty numeric literal, etc.) - the message includes the byte
