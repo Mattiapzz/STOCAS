@@ -341,3 +341,75 @@ jobs:
       - name: Test
         if: matrix.os != 'windows-latest' || github.event_name == 'workflow_dispatch'
         run: ctest --test-dir build/shared --output-on-failure -E hello_core_python_tests
+
+  out-of-tree-consumer:
+    name: out-of-tree consumer build (blocking)
+    needs: format-check
+    # M10-T3 exit criteria: the consumer build succeeds on all 3 platforms,
+    # both static and shared installs - blocking (no continue-on-error)
+    # since this is the real test that install()/export targets work for a
+    # downstream project (CLAUDE.md §6, examples/out_of_tree_consumer/),
+    # not just that the in-tree build does. windows-latest only runs on
+    # workflow_dispatch, same slow-vcpkg rationale as build-and-test's
+    # windows-msvc leg above.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        lib_mode: [static, shared]
+    runs-on: ${{ matrix.os }}
+    env:
+      VCPKG_BINARY_SOURCES: "clear;files,${{ github.workspace }}/.vcpkg-cache,readwrite"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install GMP/MPFR (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libgmp-dev libmpfr-dev
+      - name: Install GMP/MPFR (macOS)
+        if: runner.os == 'macOS'
+        run: brew install gmp mpfr
+      - name: Cache vcpkg binaries (Windows)
+        if: runner.os == 'Windows' && github.event_name == 'workflow_dispatch'
+        uses: actions/cache@v4
+        with:
+          path: ${{ github.workspace }}/.vcpkg-cache
+          key: vcpkg-gmp-mpfr-x64-windows-${{ hashFiles('Dependencies.cmake') }}
+      - name: Install GMP/MPFR (Windows)
+        if: runner.os == 'Windows' && github.event_name == 'workflow_dispatch'
+        run: vcpkg install gmp:x64-windows mpfr:x64-windows
+      - name: Configure stocas
+        if: matrix.os != 'windows-latest' || github.event_name == 'workflow_dispatch'
+        shell: bash
+        run: >
+          cmake -S . -B build/install-${{ matrix.lib_mode }} -DCMAKE_BUILD_TYPE=Release
+          -DCMAKE_INSTALL_PREFIX=${{ github.workspace }}/install-${{ matrix.lib_mode }}
+          -DSTOCAS_BUILD_TESTS=OFF -DSTOCAS_BUILD_EXAMPLES=OFF
+          ${{ matrix.lib_mode == 'shared' && '-DBUILD_SHARED_LIBS=ON' || '' }}
+          ${{ runner.os == 'Windows' && '-DCMAKE_TOOLCHAIN_FILE=$VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake' || '' }}
+      - name: Build + install stocas
+        if: matrix.os != 'windows-latest' || github.event_name == 'workflow_dispatch'
+        shell: bash
+        run: >
+          cmake --build build/install-${{ matrix.lib_mode }} --config Release -j &&
+          cmake --install build/install-${{ matrix.lib_mode }} --config Release
+      - name: Configure consumer
+        if: matrix.os != 'windows-latest' || github.event_name == 'workflow_dispatch'
+        shell: bash
+        run: >
+          cmake -S examples/out_of_tree_consumer -B build/consumer-${{ matrix.lib_mode }}
+          -DCMAKE_BUILD_TYPE=Release
+          -DCMAKE_PREFIX_PATH=${{ github.workspace }}/install-${{ matrix.lib_mode }}
+          ${{ runner.os == 'Windows' && '-DCMAKE_TOOLCHAIN_FILE=$VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake' || '' }}
+      - name: Build consumer
+        if: matrix.os != 'windows-latest' || github.event_name == 'workflow_dispatch'
+        run: cmake --build build/consumer-${{ matrix.lib_mode }} --config Release -j
+      - name: Run consumer
+        if: matrix.os != 'windows-latest' || github.event_name == 'workflow_dispatch'
+        shell: bash
+        run: |
+          BIN="build/consumer-${{ matrix.lib_mode }}/out_of_tree_consumer"
+          [ -f "$BIN" ] || BIN="build/consumer-${{ matrix.lib_mode }}/Release/out_of_tree_consumer.exe"
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            export PATH="$PWD/install-${{ matrix.lib_mode }}/bin:$PATH"
+          fi
+          "$BIN"

@@ -1,0 +1,56 @@
+@PACKAGE_INIT@
+
+# stocasConfig.cmake - makes find_package(stocas) work for an out-of-tree
+# consumer (M10-T3). Aggregates every module's own install(EXPORT ...)
+# Targets file (each module's CMakeLists.txt already generates its own
+# <module>Targets.cmake per CLAUDE.md §6 - this file is purely the glue a
+# downstream find_package() call needs, no module's own export wiring
+# changes).
+
+list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_LIST_DIR}")
+
+include(CMakeFindDependencyMacro)
+find_dependency(GMP)
+find_dependency(MPFR)
+find_dependency(Threads)
+
+foreach(_stocas_module IN ITEMS @STOCAS_INSTALLED_MODULES@)
+  # Each module's own install(EXPORT ...) lands its Targets.cmake at
+  # <prefix>/lib/cmake/<module>/, a sibling of this file's own
+  # <prefix>/lib/cmake/stocas/ directory - hence ../<module>/ here.
+  include("${CMAKE_CURRENT_LIST_DIR}/../${_stocas_module}/${_stocas_module}Targets.cmake")
+endforeach()
+unset(_stocas_module)
+
+# numerica_core links GMP/MPFR PRIVATE (big_int.hh/float_types.hh never
+# expose a GMP/MPFR type), and pattern_core/stream_core link
+# Threads::Threads PRIVATE (std::thread needs explicit -lpthread on some
+# platforms, notably older Linux/glibc) - both deliberate per those
+# modules' own CMakeLists.txt comments. For a SHARED library this is
+# correct as-is: the dependency is resolved inside the .so itself,
+# invisible to consumers. A STATIC archive doesn't resolve its own symbols
+# at its own link time though - a downstream consumer's final link step
+# needs those libraries present explicitly in that case, which the
+# exported Targets file alone can't provide (that's the whole point of
+# keeping them PRIVATE for the shared case). Detect which case this
+# install actually is and only re-attach the dependency in the static one.
+foreach(_stocas_private_dep_pair IN ITEMS "numerica_core,GMP::GMP;MPFR::MPFR"
+                                          "pattern_core,Threads::Threads"
+                                          "stream_core,Threads::Threads")
+  string(REPLACE "," ";" _stocas_private_dep_pair "${_stocas_private_dep_pair}")
+  list(GET _stocas_private_dep_pair 0 _stocas_dep_module)
+  list(GET _stocas_private_dep_pair 1 _stocas_dep_libs)
+  if(TARGET stocas::${_stocas_dep_module})
+    get_target_property(_stocas_dep_module_type stocas::${_stocas_dep_module} TYPE)
+    if(_stocas_dep_module_type STREQUAL "STATIC_LIBRARY")
+      set_property(TARGET stocas::${_stocas_dep_module} APPEND PROPERTY INTERFACE_LINK_LIBRARIES
+                                                                         ${_stocas_dep_libs})
+    endif()
+  endif()
+endforeach()
+unset(_stocas_private_dep_pair)
+unset(_stocas_dep_module)
+unset(_stocas_dep_libs)
+unset(_stocas_dep_module_type)
+
+check_required_components(stocas)
