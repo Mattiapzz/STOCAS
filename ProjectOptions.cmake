@@ -35,13 +35,27 @@ target_compile_features(stocas_project_options INTERFACE cxx_std_20)
 
 if(MSVC)
   target_compile_options(stocas_project_options INTERFACE /W4)
-  if(STOCAS_ENABLE_WARNINGS_AS_ERRORS)
-    target_compile_options(stocas_project_options INTERFACE /WX)
-  endif()
 else()
   target_compile_options(stocas_project_options INTERFACE -Wall -Wextra)
-  if(STOCAS_ENABLE_WARNINGS_AS_ERRORS)
-    target_compile_options(stocas_project_options INTERFACE -Werror)
+endif()
+
+# --- Opt-in strict variant: -Werror/-WX, for modules considered "mature
+# enough" (CLAUDE.md §10's "toggled per-project [module] ... when a
+# project is mature enough to want it"), decided module-by-module rather
+# than applied to stocas::project_options itself (which every module
+# links) - a module opts in by linking stocas::project_options_strict
+# instead of the plain target, nothing else changes. Still gated by
+# STOCAS_ENABLE_WARNINGS_AS_ERRORS, so both targets are identical (and a
+# no-op beyond -Wall/-Wextra/W4) until that's turned on; the distinction
+# only matters once it is.
+add_library(stocas_project_options_strict INTERFACE)
+add_library(stocas::project_options_strict ALIAS stocas_project_options_strict)
+target_link_libraries(stocas_project_options_strict INTERFACE stocas::project_options)
+if(STOCAS_ENABLE_WARNINGS_AS_ERRORS)
+  if(MSVC)
+    target_compile_options(stocas_project_options_strict INTERFACE /WX)
+  else()
+    target_compile_options(stocas_project_options_strict INTERFACE -Werror)
   endif()
 endif()
 

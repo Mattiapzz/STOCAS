@@ -11,10 +11,12 @@ target_include_directories(
 
 target_compile_features(atom_core PUBLIC cxx_std_20)
 
+# project_options_strict: M3, mature per CLAUDE.md §10's module-by-module
+# rollout (see numerica_core/CMakeLists.txt's identical note).
 target_link_libraries(
   atom_core
   PUBLIC stocas::numerica_core stocas::symbol_table
-  PRIVATE $<BUILD_INTERFACE:stocas::project_options> $<BUILD_INTERFACE:stocas::sanitizers>)
+  PRIVATE $<BUILD_INTERFACE:stocas::project_options_strict> $<BUILD_INTERFACE:stocas::sanitizers>)
 
 include(GNUInstallDirs)
 install(TARGETS atom_core EXPORT atom_coreTargets)
