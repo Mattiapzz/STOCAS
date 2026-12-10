@@ -240,6 +240,37 @@ jobs:
           ./build/bench/test/poly_core/poly_core_tests "[large_expression]"
           --benchmark-samples 10
 
+  benchmark-vs-symbolica:
+    name: benchmark-vs-symbolica (non-blocking)
+    continue-on-error: true
+    needs: format-check
+    # M10-T2 exit criteria: a benchmark suite vs. the original Symbolica
+    # project with a published report artifact. Non-blocking for the same
+    # reason as poly-core-benchmark above (perf tracking, not a per-commit
+    # correctness gate) - see benchmarks/symbolica_comparison/methodology.md
+    # for what's measured and the honest caveats on comparing a young C++
+    # port against a mature, optimized Rust library.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install GMP/MPFR
+        run: sudo apt-get update && sudo apt-get install -y libgmp-dev libmpfr-dev
+      - name: Install Symbolica
+        run: pip3 install --break-system-packages symbolica
+      - name: Configure
+        run: cmake -S . -B build/bench-release -DCMAKE_BUILD_TYPE=Release
+      - name: Build
+        run: >
+          cmake --build build/bench-release -j
+          --target atom_core_c_api poly_core_c_api pattern_core_c_api calculus_core_c_api
+      - name: Benchmark
+        run: python3 benchmarks/symbolica_comparison/run_benchmark.py
+      - name: Upload report
+        uses: actions/upload-artifact@v4
+        with:
+          name: symbolica-benchmark-report
+          path: benchmarks/symbolica_comparison/reports/
+
   sanitizer-asan:
     name: linux-asan-ubsan (blocking)
     needs: format-check

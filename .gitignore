@@ -45,6 +45,9 @@ venv/
 # --- Doxygen output ---
 docs/generated/
 
+# --- Benchmark reports (hardware-dependent, not a universal truth) ---
+benchmarks/symbolica_comparison/reports/
+
 # --- Sanitizer / fuzzer artifacts ---
 *.profraw
 *.profdata
