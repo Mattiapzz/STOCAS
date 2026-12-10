@@ -16,10 +16,13 @@ target_compile_features(eval_core PUBLIC cxx_std_20)
 # yet - M8-T1 compiles Atom only; MultivariatePolynomial compilation is a
 # documented, deferred follow-up task (see interpreter.hh's file comment),
 # not added as an unused dependency ahead of time.
+#
+# project_options_strict: M8, mature per CLAUDE.md §10's module-by-module
+# rollout (see numerica_core/CMakeLists.txt's identical note).
 target_link_libraries(
   eval_core
   PUBLIC stocas::atom_core stocas::symbol_table
-  PRIVATE ${CMAKE_DL_LIBS} $<BUILD_INTERFACE:stocas::project_options>
+  PRIVATE ${CMAKE_DL_LIBS} $<BUILD_INTERFACE:stocas::project_options_strict>
           $<BUILD_INTERFACE:stocas::sanitizers>)
 
 # codegen.cc (M8-T3) shells out to the same C++ compiler this build itself

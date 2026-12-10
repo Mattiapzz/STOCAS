@@ -21,11 +21,14 @@ find_package(Threads REQUIRED)
 # symbol_name) both appear in term_streamer.hh's public API, so both are
 # PUBLIC. numerica_core (BigInt/Rational) is only used in the .cc (Num
 # encoding), so PRIVATE.
+#
+# project_options_strict: M7, mature per CLAUDE.md §10's module-by-module
+# rollout (see numerica_core/CMakeLists.txt's identical note).
 target_link_libraries(
   stream_core
   PUBLIC stocas::atom_core stocas::symbol_table
   PRIVATE stocas::numerica_core Threads::Threads
-          $<BUILD_INTERFACE:stocas::project_options> $<BUILD_INTERFACE:stocas::sanitizers>)
+          $<BUILD_INTERFACE:stocas::project_options_strict> $<BUILD_INTERFACE:stocas::sanitizers>)
 
 include(GNUInstallDirs)
 install(TARGETS stream_core EXPORT stream_coreTargets)

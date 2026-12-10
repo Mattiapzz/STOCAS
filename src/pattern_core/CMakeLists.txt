@@ -18,10 +18,13 @@ find_package(Threads REQUIRED)
 
 # atom_core (AtomView is matched against) and symbol_table (wildcard
 # symbols) are PUBLIC - both appear in matcher.hh's public API.
+#
+# project_options_strict: M5, mature per CLAUDE.md §10's module-by-module
+# rollout (see numerica_core/CMakeLists.txt's identical note).
 target_link_libraries(
   pattern_core
   PUBLIC stocas::atom_core stocas::symbol_table
-  PRIVATE Threads::Threads $<BUILD_INTERFACE:stocas::project_options>
+  PRIVATE Threads::Threads $<BUILD_INTERFACE:stocas::project_options_strict>
           $<BUILD_INTERFACE:stocas::sanitizers>)
 
 include(GNUInstallDirs)

@@ -87,14 +87,18 @@ void compile_node(AtomView node, std::vector<Instruction>& instructions, const S
       compile_node(node.child(0), instructions, slots);
       for (std::size_t i = 1; i < count; ++i) {
         compile_node(node.child(i), instructions, slots);
-        instructions.push_back(Instruction{.op = op});
+        Instruction instr;
+        instr.op = op;
+        instructions.push_back(instr);
       }
       return;
     }
     case AtomTag::Pow: {
       compile_node(node.child(0), instructions, slots);
       compile_node(node.child(1), instructions, slots);
-      instructions.push_back(Instruction{.op = OpCode::Pow});
+      Instruction instr;
+      instr.op = OpCode::Pow;
+      instructions.push_back(instr);
       return;
     }
     case AtomTag::Fun: {
