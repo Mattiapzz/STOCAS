@@ -1,4 +1,6 @@
 #include <array>
+#include <cstdint>
+#include <stdexcept>
 #include <vector>
 
 #include <atom_core/atom.hh>
@@ -151,4 +153,23 @@ TEST_CASE("AtomStore::fun preserves argument order and exposes its head symbol",
   REQUIRE(call.view().function_head().id() == f.id());
   REQUIRE(call.view().child(0) == vy.view());
   REQUIRE(call.view().child(1) == vx.view());
+}
+
+TEST_CASE("AtomStore::view_at recovers the same view AtomView::arena_index() came from",
+          "[atom_core][atom]") {
+  AtomStore store;
+  symbol_table::Symbol x = test_symbol("x_view_at");
+  Atom term = store.add(std::array<Atom, 2>{store.var(x), store.num(numerica_core::Rational(1))});
+
+  const std::uint32_t index = term.view().arena_index();
+  REQUIRE(store.view_at(index) == term.view());
+  REQUIRE(store.view_at(index).same_slot(term.view()));
+}
+
+TEST_CASE("AtomStore::view_at rejects an out-of-range index", "[atom_core][atom]") {
+  AtomStore store;
+  const Atom seed = store.num(numerica_core::Rational(1)); // ensure node_count() > 0
+  (void) seed;
+  REQUIRE_THROWS_AS(store.view_at(static_cast<std::uint32_t>(store.node_count()) + 100),
+                    std::out_of_range);
 }
