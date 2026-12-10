@@ -144,14 +144,15 @@ jobs:
       - name: Build
         run: cmake --build build/sanitizer
       - name: Test
-        # hello_core_python_tests/atom_core_python_tests are excluded here:
-        # loading an ASan/TSan-instrumented .dylib/.so into an unsanitized
-        # Python interpreter is a known incompatibility, not a real bug -
-        # confirmed again when atom_core_python_tests (M9-T1) hit the exact
-        # same failure mode under this same job.
-        run: >
-          ctest --test-dir build/sanitizer --output-on-failure -E
-          "hello_core_python_tests|atom_core_python_tests"
+        # Every Python-bound test binary (CLAUDE.md §9's *_python_tests,
+        # always LABELS "...;python" - see each module's test/python
+        # CMakeLists.txt) is excluded by label here: loading an ASan/TSan
+        # -instrumented .dylib/.so into an unsanitized Python interpreter is
+        # a known incompatibility, not a real bug. An explicit per-binary
+        # name list (the original form of this exclusion) silently stopped
+        # covering new bindings as M9-T2/M9-T3 added four more - LE python
+        # excludes the whole category once, including modules added later.
+        run: ctest --test-dir build/sanitizer --output-on-failure -LE python
 
   sanitizer-tsan:
     name: linux-tsan
@@ -177,11 +178,8 @@ jobs:
       - name: Build
         run: cmake --build build/sanitizer
       - name: Test
-        # See the sanitizers job's identical note on hello_core_python_tests/
-        # atom_core_python_tests.
-        run: >
-          ctest --test-dir build/sanitizer --output-on-failure -E
-          "hello_core_python_tests|atom_core_python_tests"
+        # See the sanitizers job's identical note on the -LE python exclusion.
+        run: ctest --test-dir build/sanitizer --output-on-failure -LE python
 
   fuzz-parser:
     name: atom_core parser fuzz (non-blocking)
@@ -266,11 +264,8 @@ jobs:
       - name: Build
         run: cmake --build build/sanitizer
       - name: Test
-        # See the sanitizers job's identical note on hello_core_python_tests/
-        # atom_core_python_tests.
-        run: >
-          ctest --test-dir build/sanitizer --output-on-failure -E
-          "hello_core_python_tests|atom_core_python_tests"
+        # See the sanitizers job's identical note on the -LE python exclusion.
+        run: ctest --test-dir build/sanitizer --output-on-failure -LE python
 
   shared-libs:
     name: BUILD_SHARED_LIBS=ON (non-blocking)
