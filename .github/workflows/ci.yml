@@ -413,3 +413,60 @@ jobs:
             export PATH="$PWD/install-${{ matrix.lib_mode }}/bin:$PATH"
           fi
           "$BIN"
+
+  warnings-as-errors:
+    name: warnings-as-errors probe (non-blocking)
+    continue-on-error: true
+    needs: format-check
+    # Roadmap §"Milestone 10": warnings-as-errors flipped on "for modules
+    # that are mature enough, decided module-by-module, not globally"
+    # (CLAUDE.md §10). numerica_core/algebra_core/symbol_table/atom_core
+    # (M1-M3, the project's oldest and most foundational modules) opted in
+    # via stocas::project_options_strict - see ProjectOptions.cmake's
+    # comment. Non-blocking for now: -Werror is only exercised here, on
+    # this one probe leg, not on the default matrix above, so this needs
+    # its own soak time across all three compilers (clang/gcc/MSVC warn
+    # about different things) before it could reasonably become blocking -
+    # same discipline as the sanitizer/shared-lib legs (see roadmap.md's
+    # M10-T4 note).
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            preset: linux-gcc-debug
+          - os: ubuntu-latest
+            preset: linux-clang-debug
+          - os: macos-latest
+            preset: macos-clang-debug
+          - os: windows-latest
+            preset: windows-msvc-debug
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Python test dependencies
+        run: python3 -m pip install --break-system-packages pytest
+      - name: Install GMP/MPFR (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libgmp-dev libmpfr-dev
+      - name: Install GMP/MPFR (macOS)
+        if: runner.os == 'macOS'
+        run: brew install gmp mpfr
+      - name: Cache vcpkg binaries (Windows)
+        if: runner.os == 'Windows' && github.event_name == 'workflow_dispatch'
+        uses: actions/cache@v4
+        with:
+          path: ${{ github.workspace }}/.vcpkg-cache
+          key: vcpkg-gmp-mpfr-x64-windows-${{ hashFiles('Dependencies.cmake') }}
+      - name: Install GMP/MPFR (Windows)
+        if: runner.os == 'Windows' && github.event_name == 'workflow_dispatch'
+        run: vcpkg install gmp:x64-windows mpfr:x64-windows
+      - name: Configure
+        if: matrix.os != 'windows-latest' || github.event_name == 'workflow_dispatch'
+        shell: bash
+        run: >
+          cmake --preset ${{ matrix.preset }} -DSTOCAS_ENABLE_WARNINGS_AS_ERRORS=ON
+          ${{ runner.os == 'Windows' && '-DCMAKE_TOOLCHAIN_FILE=$VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake' || '' }}
+      - name: Build
+        if: matrix.os != 'windows-latest' || github.event_name == 'workflow_dispatch'
+        run: cmake --build build/${{ matrix.preset }}

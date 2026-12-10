@@ -15,10 +15,13 @@ target_compile_features(algebra_core PUBLIC cxx_std_20)
 # link): rings.hh's IntegerRing/RationalField/FiniteFieldRing<T> expose
 # BigInt/Rational/FiniteField<T> directly as their Element types, so callers
 # including <algebra_core/rings.hh> need numerica_core's headers too.
+#
+# project_options_strict: M2, mature per CLAUDE.md §10's module-by-module
+# rollout (see numerica_core/CMakeLists.txt's identical note).
 target_link_libraries(
   algebra_core
   PUBLIC stocas::numerica_core
-  PRIVATE $<BUILD_INTERFACE:stocas::project_options> $<BUILD_INTERFACE:stocas::sanitizers>)
+  PRIVATE $<BUILD_INTERFACE:stocas::project_options_strict> $<BUILD_INTERFACE:stocas::sanitizers>)
 
 include(GNUInstallDirs)
 install(TARGETS algebra_core EXPORT algebra_coreTargets)
