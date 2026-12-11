@@ -9,6 +9,14 @@
 #include <string>
 
 #if defined(_WIN32)
+// NOMINMAX: windows.h otherwise #defines max/min function-like macros,
+// which textually corrupt every std::max/std::min call below it in this
+// file (MSVC error C2589 "'(' illegal token on right side of '::'' at
+// `std::max(...)` - the macro expansion mangles the `std::max(` token
+// sequence). WIN32_LEAN_AND_MEAN trims windows.h's own transitive include
+// set (winsock, etc.) that this file has no use for.
+#define NOMINMAX
+#define WIN32_LEAN_AND_MEAN
 #include <process.h>
 #include <windows.h>
 #else
