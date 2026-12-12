@@ -340,7 +340,14 @@ jobs:
         run: cmake --build build/shared
       - name: Test
         if: matrix.os != 'windows-latest' || github.event_name == 'workflow_dispatch'
-        run: ctest --test-dir build/shared --output-on-failure -E hello_core_python_tests
+        # --build-config Debug matches Configure's -DCMAKE_BUILD_TYPE=Debug
+        # above - harmless on the single-config Linux/macOS generators,
+        # but required on Windows' multi-config Visual Studio generator:
+        # without it, ctest can't resolve the $<CONFIG>-specific paths
+        # catch_discover_tests(DISCOVERY_MODE PRE_TEST) needs at ctest
+        # time, silently registering zero Catch2 tests (only the plain
+        # add_test()-registered Python wrapper tests showed up at all).
+        run: ctest --test-dir build/shared --build-config Debug --output-on-failure -E hello_core_python_tests
 
   out-of-tree-consumer:
     name: out-of-tree consumer build (blocking)

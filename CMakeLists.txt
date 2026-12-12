@@ -48,6 +48,25 @@ set(CMAKE_INSTALL_RPATH_USE_LINK_PATH TRUE)
 # CMAKE_INSTALL_RPATH above.
 set(CMAKE_WINDOWS_EXPORT_ALL_SYMBOLS ON)
 
+# Unlike Linux/macOS (CMAKE_INSTALL_RPATH above, which also covers the
+# build tree via rpath-link/BUILD_RPATH), Windows has no RPATH equivalent
+# for *build-tree* executables - a .exe finds a dependent DLL only if it's
+# on PATH or sitting in the .exe's own directory. symbol_table is always
+# SHARED regardless of BUILD_SHARED_LIBS (M2-T5's forced exception), so
+# every test/example executable on every Windows configuration
+# transitively depends on a DLL built in a *different* output directory
+# (src/symbol_table/<config>/ vs. test/<module>/<config>/) - ctest then
+# fails every test with STATUS_DLL_NOT_FOUND (0xc0000135) before the test
+# body itself ever runs. Routing every target's runtime output (.exe and
+# .dll alike) through one shared per-config directory means every
+# dependent DLL is always right next to the .exe that needs it, matching
+# what CMAKE_INSTALL_RPATH already guarantees for the *installed* tree.
+# Found by windows-msvc's and BUILD_SHARED_LIBS=ON (windows-latest)'s
+# first-ever real CI runs, same M10-T4 calendar-diversity check as above.
+if(WIN32)
+  set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
+endif()
+
 include(ProjectOptions.cmake)
 include(Dependencies.cmake)
 
