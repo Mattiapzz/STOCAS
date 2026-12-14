@@ -23,7 +23,12 @@ namespace detail {
 /// @param modulus The field modulus.
 /// @return `(a * b) % modulus`.
 inline std::uint64_t mul_mod_u64(std::uint64_t a, std::uint64_t b, std::uint64_t modulus) {
-#if defined(__SIZEOF_INT128__)
+// !defined(_MSC_VER): see big_int.cc's mul_overflows() for the full
+// rationale - this MSVC toolset apparently defines __SIZEOF_INT128__ too,
+// but its __int128 semantics aren't a documented, verifiable contract to
+// trust here (found by poly_core's multi-prime CRT GCD test failing only
+// on Windows). Force the portable fallback below unconditionally on MSVC.
+#if defined(__SIZEOF_INT128__) && !defined(_MSC_VER)
   const unsigned __int128 product = static_cast<unsigned __int128>(a) * b;
   return static_cast<std::uint64_t>(product % modulus);
 #else
