@@ -85,6 +85,15 @@ jobs:
         if: runner.os == 'Windows' && github.event_name == 'workflow_dispatch'
         run: vcpkg install gmp:x64-windows mpfr:x64-windows
 
+      # MSBuild resolves its own toolset internally and doesn't need cl.exe
+      # on PATH, but eval_core's compile_to_native() shells out to cl.exe
+      # directly (std::system()) at *test* run time - without this, ctest
+      # failed every compile_to_native test with "'cl.exe' is not
+      # recognized" (found by this job's first-ever real CI run).
+      - name: Setup MSVC dev environment (Windows)
+        if: runner.os == 'Windows' && github.event_name == 'workflow_dispatch'
+        uses: ilammy/msvc-dev-cmd@v1
+
       - name: Cache FetchContent / build dir
         if: matrix.target != 'windows-msvc' || github.event_name == 'workflow_dispatch'
         uses: actions/cache@v4
@@ -329,6 +338,12 @@ jobs:
       - name: Install GMP/MPFR (Windows)
         if: runner.os == 'Windows' && github.event_name == 'workflow_dispatch'
         run: vcpkg install gmp:x64-windows mpfr:x64-windows
+      # See build-and-test's identical step comment: eval_core's
+      # compile_to_native() shells out to cl.exe at test time, which
+      # otherwise isn't on PATH in a plain Actions shell.
+      - name: Setup MSVC dev environment (Windows)
+        if: runner.os == 'Windows' && github.event_name == 'workflow_dispatch'
+        uses: ilammy/msvc-dev-cmd@v1
       - name: Configure
         if: matrix.os != 'windows-latest' || github.event_name == 'workflow_dispatch'
         shell: bash
@@ -340,7 +355,14 @@ jobs:
         run: cmake --build build/shared
       - name: Test
         if: matrix.os != 'windows-latest' || github.event_name == 'workflow_dispatch'
-        run: ctest --test-dir build/shared --output-on-failure -E hello_core_python_tests
+        # --build-config Debug matches Configure's -DCMAKE_BUILD_TYPE=Debug
+        # above - harmless on the single-config Linux/macOS generators,
+        # but required on Windows' multi-config Visual Studio generator:
+        # without it, ctest can't resolve the $<CONFIG>-specific paths
+        # catch_discover_tests(DISCOVERY_MODE PRE_TEST) needs at ctest
+        # time, silently registering zero Catch2 tests (only the plain
+        # add_test()-registered Python wrapper tests showed up at all).
+        run: ctest --test-dir build/shared --build-config Debug --output-on-failure -E hello_core_python_tests
 
   out-of-tree-consumer:
     name: out-of-tree consumer build (blocking)

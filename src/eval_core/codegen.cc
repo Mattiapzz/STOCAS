@@ -9,6 +9,14 @@
 #include <string>
 
 #if defined(_WIN32)
+// NOMINMAX: windows.h otherwise #defines max/min function-like macros,
+// which textually corrupt every std::max/std::min call below it in this
+// file (MSVC error C2589 "'(' illegal token on right side of '::'' at
+// `std::max(...)` - the macro expansion mangles the `std::max(` token
+// sequence). WIN32_LEAN_AND_MEAN trims windows.h's own transitive include
+// set (winsock, etc.) that this file has no use for.
+#define NOMINMAX
+#define WIN32_LEAN_AND_MEAN
 #include <process.h>
 #include <windows.h>
 #else
@@ -225,8 +233,16 @@ GeneratedEvaluator compile_to_native(const Program& program) {
   }
 
 #if defined(_WIN32)
+  // extern "C" (in the generated source) only controls name mangling, not
+  // Windows export visibility - unlike CMAKE_WINDOWS_EXPORT_ALL_SYMBOLS
+  // (CMakeLists.txt), which only applies to CMake-managed targets, this
+  // ad-hoc cl.exe /LD invocation has no such help, so /EXPORT:<symbol> is
+  // required or the DLL exports nothing and GetProcAddress()/dlsym()-
+  // equivalent symbol resolution below fails. Found by this file's own
+  // compile_to_native() tests, the first to exercise this path on Windows.
   const std::string command = "cl.exe /nologo /LD /std:c++20 /O2 \"" + source_path.string() +
-                              "\" /Fe:\"" + library_path.string() + "\" > \"" + log_path.string() +
+                              "\" /Fe:\"" + library_path.string() +
+                              "\" /link /EXPORT:" + function_name + " > \"" + log_path.string() +
                               "\" 2>&1";
 #elif defined(__APPLE__)
   const std::string command = std::string(STOCAS_CXX_COMPILER) +

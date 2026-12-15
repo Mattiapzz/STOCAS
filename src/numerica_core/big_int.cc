@@ -145,10 +145,20 @@ bool mul_overflows(int64_t a, int64_t b) {
   if (a == 0 || b == 0) {
     return false;
   }
-#if defined(__SIZEOF_INT128__)
+#if defined(__SIZEOF_INT128__) && !defined(_MSC_VER)
   // Signed a * b can itself overflow int64_t, which is UB - a Release build's
   // optimizer is then free to assume it never happens and eliminate the
   // overflow check entirely. Widen to a 128-bit intermediate instead.
+  //
+  // !defined(_MSC_VER): found by poly_core's multi-prime CRT GCD test
+  // failing only on Windows (MSVC) - this MSVC toolset apparently defines
+  // __SIZEOF_INT128__ too (unlike every prior/real-world MSVC release,
+  // which never supported __int128 at all), but without a documented,
+  // verifiable specification for its __int128 semantics to audit against,
+  // trusting it here is a liability, not a win: force the portable
+  // fallback below - already verified correct by direct arithmetic
+  // reasoning (see its own comment) - on MSVC unconditionally, regardless
+  // of what this macro claims.
   const __int128 product = static_cast<__int128>(a) * static_cast<__int128>(b);
   return product < std::numeric_limits<int64_t>::min() ||
          product > std::numeric_limits<int64_t>::max();

@@ -51,11 +51,16 @@ TEST_CASE("TermWriter/TermReader: single-term round-trip into a fresh store",
   }
 
   AtomStore read_store;
-  TermReader reader(path);
-  std::optional<Atom> roundtripped = reader.next(read_store);
-  REQUIRE(roundtripped.has_value());
-  REQUIRE(roundtripped->view() == original.view());
-  REQUIRE_FALSE(reader.next(read_store).has_value());
+  {
+    // reader must close its file handle (destructor) before remove()
+    // below - Windows, unlike POSIX, refuses to delete a file still held
+    // open by any handle.
+    TermReader reader(path);
+    std::optional<Atom> roundtripped = reader.next(read_store);
+    REQUIRE(roundtripped.has_value());
+    REQUIRE(roundtripped->view() == original.view());
+    REQUIRE_FALSE(reader.next(read_store).has_value());
+  }
 
   std::filesystem::remove(path);
 }
@@ -78,13 +83,16 @@ TEST_CASE("TermWriter/TermReader: multiple terms round-trip in order",
   }
 
   AtomStore read_store;
-  TermReader reader(path);
-  for (const Atom& expected : originals) {
-    std::optional<Atom> actual = reader.next(read_store);
-    REQUIRE(actual.has_value());
-    REQUIRE(actual->view() == expected.view());
+  {
+    // See the single-term test's comment: reader must close before remove().
+    TermReader reader(path);
+    for (const Atom& expected : originals) {
+      std::optional<Atom> actual = reader.next(read_store);
+      REQUIRE(actual.has_value());
+      REQUIRE(actual->view() == expected.view());
+    }
+    REQUIRE_FALSE(reader.next(read_store).has_value());
   }
-  REQUIRE_FALSE(reader.next(read_store).has_value());
 
   std::filesystem::remove(path);
 }
@@ -105,11 +113,14 @@ TEST_CASE("TermWriter/TermReader: symbols from different namespaces keep their i
   }
 
   AtomStore read_store;
-  TermReader reader(path);
-  std::optional<Atom> roundtripped = reader.next(read_store);
-  REQUIRE(roundtripped.has_value());
-  REQUIRE(roundtripped->view().child(0).as_var() == a_x);
-  REQUIRE(roundtripped->view().child(1).as_var() == b_x);
+  {
+    // See the single-term test's comment: reader must close before remove().
+    TermReader reader(path);
+    std::optional<Atom> roundtripped = reader.next(read_store);
+    REQUIRE(roundtripped.has_value());
+    REQUIRE(roundtripped->view().child(0).as_var() == a_x);
+    REQUIRE(roundtripped->view().child(1).as_var() == b_x);
+  }
 
   std::filesystem::remove(path);
 }
@@ -132,8 +143,12 @@ TEST_CASE("TermReader::next rejects a truncated or corrupt stream",
       out.write(&byte, 1);
     }
     AtomStore store;
-    TermReader reader(path);
-    REQUIRE_THROWS_AS(reader.next(store), std::invalid_argument);
+    {
+      // See test_term_streamer.cc's round-trip tests: reader must close
+      // before remove() - Windows refuses to delete an open file.
+      TermReader reader(path);
+      REQUIRE_THROWS_AS(reader.next(store), std::invalid_argument);
+    }
     std::filesystem::remove(path);
   }
 
@@ -151,8 +166,10 @@ TEST_CASE("TermReader::next rejects a truncated or corrupt stream",
       out.write(bytes.data(), bytes.size());
     }
     AtomStore store;
-    TermReader reader(path);
-    REQUIRE_THROWS_AS(reader.next(store), std::invalid_argument);
+    {
+      TermReader reader(path);
+      REQUIRE_THROWS_AS(reader.next(store), std::invalid_argument);
+    }
     std::filesystem::remove(path);
   }
 
@@ -164,8 +181,10 @@ TEST_CASE("TermReader::next rejects a truncated or corrupt stream",
       out.write(&bad_tag, 1);
     }
     AtomStore store;
-    TermReader reader(path);
-    REQUIRE_THROWS_AS(reader.next(store), std::invalid_argument);
+    {
+      TermReader reader(path);
+      REQUIRE_THROWS_AS(reader.next(store), std::invalid_argument);
+    }
     std::filesystem::remove(path);
   }
 }
