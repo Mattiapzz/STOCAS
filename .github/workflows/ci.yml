@@ -431,10 +431,25 @@ jobs:
         run: |
           BIN="build/consumer-${{ matrix.lib_mode }}/out_of_tree_consumer"
           [ -f "$BIN" ] || BIN="build/consumer-${{ matrix.lib_mode }}/Release/out_of_tree_consumer.exe"
+          echo "Resolved BIN=$BIN"
+          ls -la "$(dirname "$BIN")"
           if [ "$RUNNER_OS" = "Windows" ]; then
             export PATH="$PWD/install-${{ matrix.lib_mode }}/bin:$PATH"
+            # MSYS2/Git-Bash's own exec layer can report a failed Windows
+            # CreateProcess (e.g. the .exe genuinely exists but fails to
+            # load because a dependent DLL isn't found at the OS's native
+            # search time) as a generic "command not found" (127),
+            # indistinguishable from the file truly being missing - this
+            # is exactly what happened here (the build log confirms the
+            # .exe was produced, yet "$BIN" still reported 127). Routing
+            # through cmd //c with a native Windows path goes through
+            # Windows' own CreateProcess/DLL-search semantics directly,
+            # bypassing MSYS2's exec layer entirely, and surfaces the
+            # real underlying error (if any) instead of masking it as 127.
+            cmd //c "$(cygpath -w "$BIN")"
+          else
+            "$BIN"
           fi
-          "$BIN"
 
   warnings-as-errors:
     name: warnings-as-errors probe (non-blocking)
