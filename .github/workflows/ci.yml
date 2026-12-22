@@ -455,7 +455,14 @@ jobs:
           }
           Write-Host "Resolved bin=$bin"
           Get-ChildItem (Split-Path $bin)
-          $env:PATH = "$PWD/install-${{ matrix.lib_mode }}/bin;$env:PATH"
+          # vcpkg's z-applocal step copies a built exe's *direct* DLL
+          # dependencies next to it, but a transitively-needed DLL (found
+          # here: gmp-10.dll was copied, mpfr's was not, even though
+          # numerica_core uses both) can still be missing - adding
+          # vcpkg's own installed/bin directory to PATH is a robust
+          # fallback that doesn't depend on that heuristic ever being
+          # complete.
+          $env:PATH = "$PWD/install-${{ matrix.lib_mode }}/bin;$env:VCPKG_INSTALLATION_ROOT/installed/x64-windows/bin;$env:PATH"
           & $bin
           if ($LASTEXITCODE -ne 0) {
             throw "out_of_tree_consumer exited with code $LASTEXITCODE"
