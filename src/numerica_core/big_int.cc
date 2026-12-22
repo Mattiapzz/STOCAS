@@ -1,3 +1,4 @@
+#include <cstdint>
 #include <cstdlib>
 #include <limits>
 #include <stdexcept>
@@ -7,16 +8,38 @@
 
 namespace numerica_core {
 
+namespace {
+
+// GMP's mpz_set_si/mpz_set_ui/mpz_get_si family operate on the platform C
+// `long` type, not int64_t - on LP64 (Linux/macOS) long is 64 bits, so an
+// int64_t round-trips exactly, but on Windows' LLP64 model `long` is only
+// 32 bits, silently truncating any value >= 2^32 (found by poly_core's
+// multi-prime CRT GCD test: kMultivariateGcdPrimes' second prime, 2^61-1,
+// got truncated to its low 32 bits on Windows, corrupting every BigInt
+// built from it). mpz_import/mpz_export operate on raw bytes instead of
+// `long`, independent of its width on any platform - used here for both
+// directions instead.
+void set_u64(mpz_t value, std::uint64_t magnitude) {
+  mpz_import(value, 1, 1, sizeof(magnitude), 0, 0, &magnitude);
+}
+
+} // namespace
+
 struct BigInt::Impl {
   mpz_t value;
 
   Impl() { mpz_init(value); }
   explicit Impl(int64_t v) {
     mpz_init(value);
-    if (v >= 0) {
-      mpz_set_ui(value, static_cast<unsigned long>(v));
-    } else {
-      mpz_set_si(value, v);
+    const bool negative = v < 0;
+    // Computing the magnitude via unsigned arithmetic (rather than -v)
+    // avoids UB/overflow for v == INT64_MIN, whose magnitude (2^63) has
+    // no positive int64_t representation.
+    const std::uint64_t magnitude =
+        negative ? (~static_cast<std::uint64_t>(v) + 1) : static_cast<std::uint64_t>(v);
+    set_u64(value, magnitude);
+    if (negative) {
+      mpz_neg(value, value);
     }
   }
   Impl(const Impl& other) {
@@ -31,11 +54,26 @@ namespace {
 // Returns the value if it fits in int64_t, otherwise nullopt-like sentinel
 // via the bool return.
 bool fits_in_int64(const mpz_t value, int64_t* out) {
-  if (mpz_fits_slong_p(value) == 0) {
+  if (mpz_sizeinbase(value, 2) > 64) {
     return false;
   }
-  const long as_long = mpz_get_si(value);
-  *out = static_cast<int64_t>(as_long);
+  std::uint64_t magnitude = 0;
+  std::size_t words_written = 0;
+  mpz_export(&magnitude, &words_written, 1, sizeof(magnitude), 0, 0, value);
+  const bool negative = mpz_sgn(value) < 0;
+  constexpr std::uint64_t kInt64MinMagnitude = static_cast<std::uint64_t>(1) << 63;
+  if (negative) {
+    if (magnitude > kInt64MinMagnitude) {
+      return false;
+    }
+    *out = magnitude == kInt64MinMagnitude ? std::numeric_limits<int64_t>::min()
+                                           : -static_cast<int64_t>(magnitude);
+  } else {
+    if (magnitude > static_cast<std::uint64_t>(std::numeric_limits<int64_t>::max())) {
+      return false;
+    }
+    *out = static_cast<int64_t>(magnitude);
+  }
   return true;
 }
 
