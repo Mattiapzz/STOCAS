@@ -425,31 +425,41 @@ jobs:
       - name: Build consumer
         if: matrix.os != 'windows-latest' || github.event_name == 'workflow_dispatch'
         run: cmake --build build/consumer-${{ matrix.lib_mode }} --config Release -j
-      - name: Run consumer
-        if: matrix.os != 'windows-latest' || github.event_name == 'workflow_dispatch'
+      - name: Run consumer (Unix)
+        if: runner.os != 'Windows'
         shell: bash
         run: |
           BIN="build/consumer-${{ matrix.lib_mode }}/out_of_tree_consumer"
           [ -f "$BIN" ] || BIN="build/consumer-${{ matrix.lib_mode }}/Release/out_of_tree_consumer.exe"
-          echo "Resolved BIN=$BIN"
-          ls -la "$(dirname "$BIN")"
-          if [ "$RUNNER_OS" = "Windows" ]; then
-            export PATH="$PWD/install-${{ matrix.lib_mode }}/bin:$PATH"
-            # MSYS2/Git-Bash's own exec layer can report a failed Windows
-            # CreateProcess (e.g. the .exe genuinely exists but fails to
-            # load because a dependent DLL isn't found at the OS's native
-            # search time) as a generic "command not found" (127),
-            # indistinguishable from the file truly being missing - this
-            # is exactly what happened here (the build log confirms the
-            # .exe was produced, yet "$BIN" still reported 127). Routing
-            # through cmd //c with a native Windows path goes through
-            # Windows' own CreateProcess/DLL-search semantics directly,
-            # bypassing MSYS2's exec layer entirely, and surfaces the
-            # real underlying error (if any) instead of masking it as 127.
-            cmd //c "$(cygpath -w "$BIN")"
-          else
-            "$BIN"
-          fi
+          "$BIN"
+      - name: Run consumer (Windows)
+        if: runner.os == 'Windows' && github.event_name == 'workflow_dispatch'
+        # MSYS2/Git-Bash's own exec layer can report a failed Windows
+        # CreateProcess (e.g. the .exe genuinely exists but fails to load
+        # because a dependent DLL isn't found at the OS's native search
+        # time, or because of a path-translation quirk in a `cmd //c`/
+        # cygpath -w workaround) as a generic "command not found" (127),
+        # indistinguishable from the file truly being missing - this is
+        # exactly what happened here twice (the build log confirmed the
+        # .exe was produced both times, yet execution still failed with
+        # no useful diagnostic). A native PowerShell step sidesteps
+        # MSYS2's exec layer entirely: `&` invokes the process through
+        # .NET's own process-creation path, which surfaces a real,
+        # readable error (a proper exception, not a bare exit code) if
+        # the executable genuinely fails to load.
+        shell: pwsh
+        run: |
+          $bin = "build/consumer-${{ matrix.lib_mode }}/out_of_tree_consumer.exe"
+          if (-not (Test-Path $bin)) {
+            $bin = "build/consumer-${{ matrix.lib_mode }}/Release/out_of_tree_consumer.exe"
+          }
+          Write-Host "Resolved bin=$bin"
+          Get-ChildItem (Split-Path $bin)
+          $env:PATH = "$PWD/install-${{ matrix.lib_mode }}/bin;$env:PATH"
+          & $bin
+          if ($LASTEXITCODE -ne 0) {
+            throw "out_of_tree_consumer exited with code $LASTEXITCODE"
+          }
 
   warnings-as-errors:
     name: warnings-as-errors probe (non-blocking)
