@@ -399,6 +399,14 @@ jobs:
       - name: Install GMP/MPFR (Windows)
         if: runner.os == 'Windows' && github.event_name == 'workflow_dispatch'
         run: vcpkg install gmp:x64-windows mpfr:x64-windows
+      # Provides dumpbin.exe, used by "Run consumer (Windows)" to inspect
+      # the consumer executable's actual DLL dependency list directly,
+      # rather than continuing to guess which one is missing after two
+      # prior fix attempts (native PowerShell exec, then adding vcpkg's
+      # installed/bin to PATH) both still hit STATUS_DLL_NOT_FOUND.
+      - name: Setup MSVC dev environment (Windows)
+        if: runner.os == 'Windows' && github.event_name == 'workflow_dispatch'
+        uses: ilammy/msvc-dev-cmd@v1
       - name: Configure stocas
         if: matrix.os != 'windows-latest' || github.event_name == 'workflow_dispatch'
         shell: bash
@@ -456,12 +464,16 @@ jobs:
           Write-Host "Resolved bin=$bin"
           Get-ChildItem (Split-Path $bin)
           # vcpkg's z-applocal step copies a built exe's *direct* DLL
-          # dependencies next to it, but a transitively-needed DLL (found
-          # here: gmp-10.dll was copied, mpfr's was not, even though
-          # numerica_core uses both) can still be missing - adding
-          # vcpkg's own installed/bin directory to PATH is a robust
-          # fallback that doesn't depend on that heuristic ever being
-          # complete.
+          # dependencies next to it (confirmed: gmp-10.dll gets copied
+          # this way) - adding vcpkg's own installed/bin directory to
+          # PATH too is a robust fallback that doesn't depend on that
+          # heuristic alone, though it didn't fully resolve
+          # STATUS_DLL_NOT_FOUND on its own (mpfr turns out to be
+          # statically linked via vcpkg's x64-windows triplet - no DLL
+          # to find at all - so it was never the actual missing piece).
+          # dumpbin /dependents lists the exe's real import-table DLL
+          # names directly, rather than guessing a fourth time.
+          dumpbin /dependents $bin
           $env:PATH = "$PWD/install-${{ matrix.lib_mode }}/bin;$env:VCPKG_INSTALLATION_ROOT/installed/x64-windows/bin;$env:PATH"
           & $bin
           if ($LASTEXITCODE -ne 0) {
