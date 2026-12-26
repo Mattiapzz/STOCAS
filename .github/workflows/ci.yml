@@ -125,8 +125,17 @@ jobs:
           --build-config ${{ matrix.build_type }} --output-on-failure
 
   sanitizers:
-    name: sanitizers (non-blocking)
-    continue-on-error: true
+    name: sanitizers
+    # M10-T4: promoted from non-blocking to blocking (continue-on-error
+    # removed) once genuine calendar-diversity evidence was gathered -
+    # job-level green across two workflow_dispatch runs on main spanning a
+    # real day boundary (2026-12-22 run 51035789745, 2026-12-26 run
+    # 51961435675), with zero tracked-family failures on any run in
+    # between (including the ordinary push-triggered run on 2026-12-22,
+    # which also covers this job's Linux/macOS legs). See
+    # .claude/symbolica-cpp-port-roadmap.md's M10-T4 section for the full
+    # evidence trail and the Windows-only bugs (9 of 10 found, fixed) that
+    # had to be resolved first.
     strategy:
       fail-fast: false
       matrix:
@@ -308,8 +317,14 @@ jobs:
         run: ctest --test-dir build/sanitizer --output-on-failure -LE python
 
   shared-libs:
-    name: BUILD_SHARED_LIBS=ON (non-blocking)
-    continue-on-error: true
+    name: BUILD_SHARED_LIBS=ON
+    # M10-T4: promoted from non-blocking to blocking (continue-on-error
+    # removed) - see the `sanitizers` job's identical comment above for
+    # the full evidence trail. The windows-latest leg here only runs on
+    # workflow_dispatch (see this file's top-level `on:` comment); the
+    # project's gate on PR/push merges is therefore the ubuntu-latest/
+    # macos-latest legs for per-commit coverage, with windows-latest
+    # verified at milestone-gate workflow_dispatch runs.
     strategy:
       fail-fast: false
       matrix:
